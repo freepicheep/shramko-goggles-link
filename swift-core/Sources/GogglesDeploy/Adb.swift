@@ -26,7 +26,19 @@ struct AdbDevice: Equatable {
     var transport: String? { description.firstMatch(of: /\btransport_id:(\d+)/).map { String($0.1) } }
 }
 
-public final class Adb: GogglesShell {
+/// adb as a session uses it.
+public protocol GogglesADB: GogglesShell {
+    /// Ties every later command to the Goggles 3 in service mode; false when adb does not see them.
+    func findGoggles() throws -> Bool
+    /// Before a stop: the goggles may have come back under another transport id.
+    func tieAgain()
+    /// What adb listed at the last look, when none of it was Goggles 3: models or states, never a serial number.
+    var listed: [String] { get }
+    /// The same goggles, for commands the user's Stop must not cut short.
+    func uninterrupted() -> any GogglesShell
+}
+
+public final class Adb: GogglesADB {
     public struct NotFound: Error { public let tried: [String] }
     /// More than one Goggles 3 in service mode. They cannot be told apart, so none is used.
     public struct TwoGoggles: Error { public let serials: [String] }
@@ -55,8 +67,7 @@ public final class Adb: GogglesShell {
         (program, tie, seen, self.signal) = (other.program, other.tie, other.seen, signal)
     }
 
-    /// The same goggles, for commands the user's Stop must not cut short.
-    public func uninterrupted() -> Adb { Adb(sharing: self, signal: StopSignal(shielded: true)) }
+    public func uninterrupted() -> any GogglesShell { Adb(sharing: self, signal: StopSignal(shielded: true)) }
 
     /// The first candidate that answers `adb version`.
     public static func locate(_ candidates: [String], signal: StopSignal) throws -> Adb {
@@ -72,10 +83,8 @@ public final class Adb: GogglesShell {
 
     // MARK: - Finding the goggles
 
-    /// What adb listed at the last look, when none of it was Goggles 3: models or states, never a serial number.
     public var listed: [String] { seen.value }
 
-    /// Ties every later command to the Goggles 3 in service mode; false when adb does not see them.
     /// A device is taken only when it says itself that it is one (device-safety rule 2).
     public func findGoggles() throws -> Bool {
         var found: [Tie] = [], names: Set<String> = []
@@ -98,8 +107,7 @@ public final class Adb: GogglesShell {
         return result.status == 0 ? result.output.trimmed : ""
     }
 
-    /// Before a stop: the goggles may have come back with another transport id. When they are not found the old
-    /// tie stays, so the stop never goes to another device.
+    /// When they are not found the old tie stays, so the stop never goes to another device.
     public func tieAgain() {
         let old = tie.value
         do {

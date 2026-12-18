@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "GogglesUSB", targets: ["GogglesUSB"]),
         .library(name: "GogglesDeploy", targets: ["GogglesDeploy"]),
         .library(name: "GogglesStream", targets: ["GogglesStream"]),
+        .library(name: "GogglesSession", targets: ["GogglesSession"]),
     ],
     targets: [
         // Bytes in, values out: DUML, the Eyepiece protocol, the device table; and the Stop signal.
@@ -21,13 +22,21 @@ let package = Package(
         .target(name: "GogglesDeploy", dependencies: ["GogglesProtocol"]),
         // Send the picture, read the head pose, keep the goggles' watchdog informed.
         .target(name: "GogglesStream", dependencies: ["GogglesProtocol"]),
+        // One whole run: goggles on USB, service mode, receiver, picture, checked stop.
+        .target(name: "GogglesSession", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream"]),
+        // Simulated goggles for several test targets.
+        .target(name: "TestSupport", dependencies: ["GogglesProtocol", "GogglesDeploy", "GogglesStream"],
+                path: "Tests/TestSupport"),
         .testTarget(name: "GogglesProtocolTests", dependencies: ["GogglesProtocol"], resources: [.copy("Golden")]),
         .testTarget(name: "GogglesUSBTests", dependencies: ["GogglesUSB", "GogglesProtocol"],
                     resources: [.copy("Golden")]),
-        .testTarget(name: "GogglesDeployTests", dependencies: ["GogglesDeploy", "GogglesProtocol"],
+        .testTarget(name: "GogglesDeployTests", dependencies: ["GogglesDeploy", "GogglesProtocol", "TestSupport"],
+                    exclude: ["Golden"]),
+        .testTarget(name: "GogglesStreamTests", dependencies: ["GogglesStream", "GogglesProtocol", "TestSupport"],
                     resources: [.copy("Golden")]),
-        .testTarget(name: "GogglesStreamTests", dependencies: ["GogglesStream", "GogglesProtocol"],
-                    resources: [.copy("Golden")]),
+        .testTarget(name: "GogglesSessionTests",
+                    dependencies: ["GogglesSession", "GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream",
+                                   "TestSupport"]),
     ],
     swiftLanguageModes: [.v6]
 )

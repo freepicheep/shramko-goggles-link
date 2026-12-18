@@ -2,6 +2,7 @@ import Foundation
 import GogglesProtocol
 import Testing
 @testable import GogglesDeploy
+@testable import TestSupport
 
 @Suite("adb")
 struct AdbTests {
