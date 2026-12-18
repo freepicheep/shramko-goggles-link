@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import GogglesStream
 
-/// The decisions of the Python sender on random input (scripts/golden_stream.py).
+/// The decisions of the Python sender on random input (tests/swift_core/golden_stream.py).
 @Suite("The stream's rules decide as the Python's do")
 struct GoldenStreamTests {
     private nonisolated(unsafe) static let all: [String: Any] = {

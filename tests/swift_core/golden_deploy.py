@@ -2,7 +2,7 @@
 answer, every wait, every line it logs and how it ends. The Swift tests play the answers back and must do the same,
 in the same order. Among the recordings: a Stop, a lost connection and silent goggles at every single step.
 
-    python3 swift-core/scripts/golden_deploy.py          (needs pytest, for the simulated goggles of tests/)
+    python3 tests/swift_core/golden_deploy.py          (needs pytest, for the simulated goggles of tests/)
 
 No goggles, no USB, no adb. Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
@@ -20,7 +20,7 @@ for folder in ('orchestrator', 'eyepiece-pc', 'tests'):
 
 import deploy_goggles3 as dg  # noqa: E402
 import tg_coexist  # noqa: E402
-from test_fix_tmp_order import ADDR, DUMP_START, LS, Unit, dump_with, fresh  # noqa: E402
+from test_fix_tmp_order import ADDR, DUMP_START, Unit, dump_with, fresh  # noqa: E402
 from test_fix_tmp_order_r3 import Cached  # noqa: E402
 
 OUT = REPO / 'swift-core' / 'Tests' / 'GogglesDeployTests' / 'Golden'
@@ -359,7 +359,7 @@ def recordings():
 
 def packed(recorded):
     """The same with every distinct step and line kept once, and beginnings shared with an earlier recording."""
-    steps, lines, out, previous = {}, {}, {}, []
+    steps, lines, out = {}, {}, {}
 
     def number(table, item):
         return table.setdefault(json.dumps(item, ensure_ascii=False), len(table))

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import GogglesProtocol
 
-/// Everything here is compared with what the Python modules produced (scripts/golden_protocol.py).
+/// Everything here is compared with what the Python modules produced (tests/swift_core/golden_protocol.py).
 private func golden<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
     let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Golden"))
     let decoder = JSONDecoder()

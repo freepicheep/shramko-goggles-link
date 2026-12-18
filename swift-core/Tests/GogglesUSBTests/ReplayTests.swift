@@ -3,7 +3,7 @@ import GogglesProtocol
 import Testing
 @testable import GogglesUSB
 
-/// What the Python did with the same goggles (scripts/golden_usb.py), and what they answered.
+/// What the Python did with the same goggles (tests/swift_core/golden_usb.py), and what they answered.
 final class Tape: SessionClock, @unchecked Sendable {
     enum Cell: Decodable, Equatable {
         case number(Double), text(String)

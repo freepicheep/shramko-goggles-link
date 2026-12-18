@@ -2,7 +2,7 @@
 helper uses it), the steps in quality (StepPolicy, for a Mac), the pause for heat and the dimming. The Swift tests
 feed the same input and must decide the same.
 
-    python3 swift-core/scripts/golden_stream.py
+    python3 tests/swift_core/golden_stream.py
 
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """

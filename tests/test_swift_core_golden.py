@@ -15,7 +15,7 @@ SWIFT = ROOT / 'swift-core'
 
 
 def script(name):
-    spec = importlib.util.spec_from_file_location(name, SWIFT / 'scripts' / (name + '.py'))
+    spec = importlib.util.spec_from_file_location(name, ROOT / 'tests' / 'swift_core' / (name + '.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -29,7 +29,7 @@ def test_recordings_are_current(name, folder):
     for file, document in script(name).documents().items():
         stored = json.loads((golden / file).read_text(encoding='utf-8'))
         assert json.loads(json.dumps(document)) == stored, \
-            '%s is out of date: run python3 swift-core/scripts/%s.py' % (file, name)
+            '%s is out of date: run python3 tests/swift_core/%s.py' % (file, name)
 
 
 def test_only_three_files_reach_the_goggles():

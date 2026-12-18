@@ -22,7 +22,7 @@ cd swift-core && swift test                       # no goggles, no adb
 python3 -m pytest tests/test_swift_core_golden.py # from the repository's folder
 ```
 
-`scripts/golden_*.py` run the Python on simulated goggles and record every command and answer, also with a Stop or a lost
+`tests/swift_core/golden_*.py` run the Python on simulated goggles and record every command and answer, also with a Stop or a lost
 cable at each step. The Swift has to do the same, step by step. The second command fails when the Python has changed since:
 run the script it names, then make the Swift follow.
 

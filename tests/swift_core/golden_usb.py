@@ -1,7 +1,7 @@
 """Records the USB traffic of orchestrator/goggles_usb.py with simulated goggles: every open, read, write and
 wait, with its answer. The Swift tests play the answers back and must do the same, in the same order.
 
-    python3 swift-core/scripts/golden_usb.py
+    python3 tests/swift_core/golden_usb.py
 
 No goggles and no USB. Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """

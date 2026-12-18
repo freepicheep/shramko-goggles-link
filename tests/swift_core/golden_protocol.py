@@ -1,6 +1,6 @@
 """Writes what the Python protocol modules produce, for the Swift tests to compare with, byte for byte.
 
-    python3 swift-core/scripts/golden_protocol.py
+    python3 tests/swift_core/golden_protocol.py
 
 No goggles, no USB, no adb. Run it again after a change to duml.py, device_profiles.py or ep_protocol.py;
 tests/test_swift_core_golden.py fails while the committed files are out of date.

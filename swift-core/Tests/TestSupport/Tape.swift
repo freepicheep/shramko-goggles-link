@@ -2,7 +2,7 @@ import Foundation
 import GogglesDeploy
 import GogglesProtocol
 
-/// What the Python did on simulated goggles (scripts/golden_deploy.py), and what they answered.
+/// What the Python did on simulated goggles (tests/swift_core/golden_deploy.py), and what they answered.
 struct Recordings: Decodable {
     enum Cell: Decodable, Equatable {
         case number(Double), text(String)
