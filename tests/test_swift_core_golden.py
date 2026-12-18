@@ -21,7 +21,7 @@ def script(name):
 
 @pytest.mark.parametrize('name, folder', [
     ('golden_protocol', 'GogglesProtocolTests'), ('golden_usb', 'GogglesUSBTests'),
-    ('golden_deploy', 'GogglesDeployTests')])
+    ('golden_deploy', 'GogglesDeployTests'), ('golden_stream', 'GogglesStreamTests')])
 def test_recordings_are_current(name, folder):
     golden = SWIFT / 'Tests' / folder / 'Golden'
     for file, document in script(name).documents().items():
