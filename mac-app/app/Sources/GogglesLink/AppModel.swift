@@ -255,12 +255,13 @@ final class AppModel {
         return nil
     }
 
-    /// The capture helper next to the app's own program (scripts/build_app.sh puts it there);
-    /// nil in a development run, where ffmpeg grabs the screen.
+    /// The capture helper next to the app's own program (scripts/build_app.sh puts it there), or the engine,
+    /// which captures by itself; nil in a development run, where ffmpeg grabs the screen.
     private static let captureHelper: String? = {
         guard runsAsApp, let program = Bundle.main.executableURL else { return nil }
-        let helper = program.deletingLastPathComponent().appendingPathComponent("gl-capture").path
-        return FileManager.default.isExecutableFile(atPath: helper) ? helper : nil
+        return ["gl-capture", "gl-engine"]
+            .map { program.deletingLastPathComponent().appendingPathComponent($0).path }
+            .first(where: FileManager.default.isExecutableFile)
     }()
 
     /// The app bundle's Resources; in a development run (`swift run`) the project folder named

@@ -1,0 +1,224 @@
+import CoreGraphics
+import CoreMedia
+import Foundation
+import GogglesLinkCore
+import GogglesStream
+@preconcurrency import ScreenCaptureKit
+
+/// Grabs a screen or a window with ScreenCaptureKit, already cut and scaled to the goggles' 1920x1080. The same
+/// capture as gl-capture's, as part of this program: what goes wrong is reported, the process goes on.
+///
+/// ScreenCaptureKit only delivers a picture when the screen changed. The goggles need a steady rate, so a timer
+/// shows the last picture again whenever a frame period passed without a new one. A window that is minimised or
+/// hidden gives no pictures at all: then the goggles get black, because a pilot would take the last picture for a
+/// live one (`PictureHold`).
+final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
+    private static let queueDepth = 5
+    /// How often the captured window is looked up in the system's window list.
+    private static let windowPoll = 0.5
+    /// That many looks in a row without the window, and it counts as closed.
+    private static let missesUntilClosed = 2
+    private static let windowClosed = SourceFailure(CaptureOptions.windowClosed, isFinal: true)
+
+    private struct Running {
+        var fps: Int
+        var show: @Sendable (CVPixelBuffer) -> Void
+        var fail: @Sendable (SourceFailure) -> Void
+        var stream: SCStream?
+        var timers: [DispatchSourceTimer] = []
+        var latest: CVPixelBuffer?
+        var gotNewPicture = false
+        var sentThisSecond = 0, sentLastSecond = 0
+        var secondBegan = CMTime.zero, lastNewAt = Picture.now()
+        var isWindowAway = false, windowMisses = 0
+    }
+
+    private let target: CaptureOptions.Target
+    private let framing: StreamSettings
+    private let showsFrameRate: Bool
+    private let queue = DispatchQueue(label: "org.shramko.goggleslink.engine.frames", qos: .userInteractive)
+    // Touched on `queue` only:
+    private var running: Running?
+    private var run = 0
+    private lazy var black = Picture.blank()
+
+    init(target: CaptureOptions.Target, framing: StreamSettings, showsFrameRate: Bool) {
+        (self.target, self.framing, self.showsFrameRate) = (target, framing, showsFrameRate)
+    }
+
+    func start(fps: Int, show: @escaping @Sendable (CVPixelBuffer) -> Void,
+               fail: @escaping @Sendable (SourceFailure) -> Void) {
+        queue.async { [self] in
+            end()
+            running = Running(fps: fps, show: show, fail: fail)
+            let run = run
+            Task {
+                do {
+                    let stream = try await open(fps: fps)
+                    queue.async { self.began(stream, run) }
+                } catch {
+                    let failure = error as? SourceFailure ?? SourceFailure(error.localizedDescription)
+                    queue.async { self.ended(run, failure) }
+                }
+            }
+        }
+    }
+
+    func stop() { queue.async { self.end() } }
+
+    // MARK: - On the queue
+
+    private func end() {
+        run += 1
+        running?.timers.forEach { $0.cancel() }
+        running?.stream?.stopCapture { _ in }
+        running = nil
+    }
+
+    private func ended(_ which: Int, _ failure: SourceFailure) {
+        guard which == run, let fail = running?.fail else { return }
+        end()
+        fail(failure)
+    }
+
+    private func began(_ stream: SCStream, _ which: Int) {
+        guard which == run, let fps = running?.fps else { return stream.stopCapture { _ in } }
+        running?.stream = stream
+        let period = 1 / Double(fps)
+        repeating(every: period, after: period, on: queue) { [weak self] in self?.repeatIfStill() }
+        guard case .window(let id) = target else { return }
+        repeating(every: Self.windowPoll, after: 0, on: DispatchQueue(label: "org.shramko.goggleslink.engine.window", qos: .utility)) {
+            [weak self] in
+            let presence = WindowPresence.now(id)
+            guard let self else { return }
+            self.queue.async { self.note(presence, which) }
+        }
+    }
+
+    private func repeating(every period: Double, after delay: Double, on queue: DispatchQueue,
+                           _ body: @escaping @Sendable () -> Void) {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + delay, repeating: period, leeway: .milliseconds(1))
+        timer.setEventHandler(handler: body)
+        timer.resume()
+        running?.timers.append(timer)
+    }
+
+    private func repeatIfStill() {
+        guard let now = running else { return }
+        running?.gotNewPicture = false
+        guard !now.gotNewPicture else { return }
+        switch PictureHold.next(isWindowAway: now.isWindowAway,
+                                secondsWithoutNew: CMTimeGetSeconds(Picture.now() - now.lastNewAt),
+                                hasPicture: now.latest != nil) {
+        case .last:
+            if let latest = now.latest { send(latest, stamped: showsFrameRate) }
+        case .black:
+            if let black { send(black, stamped: false) }
+        case .nothing:
+            break
+        }
+    }
+
+    private func note(_ presence: WindowPresence, _ which: Int) {
+        guard which == run, let now = running else { return }
+        let misses = presence == .closed ? now.windowMisses + 1 : 0
+        running?.isWindowAway = presence != .onScreen
+        running?.windowMisses = misses
+        if misses >= Self.missesUntilClosed { ended(which, Self.windowClosed) }
+    }
+
+    private func send(_ picture: CVPixelBuffer, stamped: Bool) {
+        guard var now = running else { return }
+        let time = Picture.now()
+        if CMTimeGetSeconds(time - now.secondBegan) >= 1 {
+            (now.sentLastSecond, now.sentThisSecond, now.secondBegan) = (now.sentThisSecond, 0, time)
+        }
+        now.sentThisSecond += 1
+        running = now
+        if stamped {
+            // A picture that cannot be opened for writing goes out without the text.
+            Picture.write(to: picture) { FrameStamp.draw("\(now.sentLastSecond) FPS", luma: $0, chroma: $1) }
+        }
+        now.show(picture)
+    }
+
+    // MARK: - ScreenCaptureKit
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        // Called on `queue`. One of an earlier start may still come.
+        guard type == .screen, sample.isValid, let picture = sample.imageBuffer, running != nil,
+              running?.stream == nil || running?.stream === stream else { return }
+        running?.latest = picture
+        running?.gotNewPicture = true
+        running?.lastNewAt = Picture.now()
+        send(picture, stamped: showsFrameRate)
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        let isClosed = if case .window(let id) = target { WindowPresence.now(id) == .closed } else { false }
+        let failure = isClosed ? Self.windowClosed : SourceFailure("the capture stopped: \(error.localizedDescription)")
+        queue.async { [self] in
+            guard running?.stream === stream else { return }
+            ended(run, failure)
+        }
+    }
+
+    private func open(fps: Int) async throws -> SCStream {
+        let (filter, size) = try await content()
+        let stream = SCStream(filter: filter, configuration: configuration(PictureFrame(screen: size, settings: framing), fps),
+                              delegate: self)
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        do { try await stream.startCapture() } catch { throw Self.noAccess(error) }
+        return stream
+    }
+
+    private static func noAccess(_ error: any Error) -> SourceFailure {
+        SourceFailure("no access to the screen (Screen Recording permission?): \(error.localizedDescription)")
+    }
+
+    private func configuration(_ frame: PictureFrame, _ fps: Int) -> SCStreamConfiguration {
+        func rect(_ r: PictureFrame.Rect) -> CGRect { CGRect(x: r.x, y: r.y, width: r.width, height: r.height) }
+        let configuration = SCStreamConfiguration()
+        (configuration.width, configuration.height) = (Picture.width, Picture.height)
+        configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+        configuration.pixelFormat = Picture.format
+        configuration.showsCursor = true
+        configuration.queueDepth = Self.queueDepth
+        configuration.scalesToFit = true
+        configuration.backgroundColor = CGColor.black
+        configuration.sourceRect = rect(frame.visible)
+        configuration.destinationRect = rect(frame.placement)
+        return configuration
+    }
+
+    /// The thing to capture and its size in points (the unit of `sourceRect`).
+    private func content() async throws -> (SCContentFilter, PictureFrame.Size) {
+        let shareable: SCShareableContent
+        do {
+            shareable = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        } catch {
+            throw Self.noAccess(error)
+        }
+        switch target {
+        case .display(let index):
+            guard let id = Self.activeDisplays().dropFirst(index).first,
+                  let display = shareable.displays.first(where: { $0.displayID == id }) else {
+                throw SourceFailure("screen \(index) is not connected")
+            }
+            return (SCContentFilter(display: display, excludingWindows: []),
+                    .init(width: Double(display.width), height: Double(display.height)))
+        case .window(let id):
+            guard let window = shareable.windows.first(where: { $0.windowID == id }) else { throw Self.windowClosed }
+            return (SCContentFilter(desktopIndependentWindow: window),
+                    .init(width: window.frame.width, height: window.frame.height))
+        }
+    }
+
+    /// Displays in the order the app numbers them.
+    private static func activeDisplays() -> [CGDirectDisplayID] {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+        guard CGGetActiveDisplayList(UInt32(ids.count), &ids, &count) == .success else { return [] }
+        return Array(ids.prefix(Int(count)))
+    }
+}

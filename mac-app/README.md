@@ -61,12 +61,17 @@ brew install --cask android-platform-tools
 mac-app/scripts/build_app.sh          # -> mac-app/dist/Shramko Goggles Link.app
 ```
 
+`build_app.sh --swift-engine` builds the same app with `gl-engine` in place of Python, pyusb, ffmpeg and libusb; only adb
+stays. It is the Swift port of the core ([swift-core/](../swift-core/README.md)). **Not tried on goggles yet**, so the
+default stays the Python helper.
+
 Our CI (job `app` of [macos.yml](../.github/workflows/macos.yml)) uses the pinned ffmpeg and adb of
 [packaging/macos](../packaging/macos/deps.lock) instead (`SHRAMKO_MAC_DEPS`) and checks the result with
 `scripts/check_app.sh`.
 
 ```
-app/         Swift package: GogglesLinkCore (pure logic), GogglesLink (the window), gl-capture (screen capture)
+app/         Swift package: GogglesLinkCore (pure logic), GogglesLink (the window), gl-capture (screen capture),
+             GogglesEngine and gl-engine (the helper in Swift, see above)
 backend/     Python helper: drives our core (orchestrator/, eyepiece-pc/), one JSON event per line to the window
 scripts/     build_app.sh, check_app.sh, check_localization.sh, release.sh (needs a Developer ID)
 ```

@@ -7,13 +7,17 @@ public struct Toolchain: Equatable, Sendable {
     }
 
     public let paths: [Tool: String]
+    /// `gl-engine`, in an app built with `--swift-engine`: it takes the place of Python, its backend, pyusb,
+    /// ffmpeg and libusb.
+    public let engine: String?
 
-    public init(paths: [Tool: String]) {
+    public init(paths: [Tool: String], engine: String? = nil) {
         self.paths = paths
+        self.engine = engine
     }
 
     public var missing: [Tool] {
-        Tool.allCases.filter { paths[$0] == nil }
+        (engine == nil ? Tool.allCases : [.upstream, .adb]).filter { paths[$0] == nil }
     }
 
     public var isComplete: Bool {
@@ -22,6 +26,7 @@ public struct Toolchain: Equatable, Sendable {
 
     /// The process to start for `backendArguments`, or nil while something is missing.
     public func command(backendArguments: [String], baseEnvironment: [String: String]) -> BackendCommand? {
+        if let engine { return command(engine: engine, backendArguments, baseEnvironment) }
         guard isComplete, let python = paths[.python], let backend = paths[.backend],
               let upstream = paths[.upstream], let pyusb = paths[.pyusb], let adb = paths[.adb],
               let ffmpeg = paths[.ffmpeg], let libusb = paths[.libusb]
@@ -44,6 +49,18 @@ public struct Toolchain: Equatable, Sendable {
         // -u: unbuffered, so events arrive as they happen.
         return BackendCommand(executable: python, arguments: ["-B", "-s", "-u", backend] + backendArguments,
                               environment: environment)
+    }
+
+    private func command(engine: String, _ arguments: [String], _ base: [String: String]) -> BackendCommand? {
+        guard let upstream = paths[.upstream], let adb = paths[.adb] else { return nil }
+        return BackendCommand(executable: engine, arguments: arguments, environment: [
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "HOME": base["HOME"] ?? NSHomeDirectory(),
+            "TMPDIR": base["TMPDIR"] ?? NSTemporaryDirectory(),
+            "LANG": "en_US.UTF-8",
+            "GL_UPSTREAM": upstream,
+            "SHRAMKO_ADB": adb,
+        ])
     }
 }
 
@@ -76,10 +93,16 @@ public struct ToolLocator: Sendable {
     }
 
     public func locate() -> Toolchain {
+        // Next to the app's own program; only a build with --swift-engine has it.
+        let engine = resources.map { "\($0)/../MacOS/gl-engine" }.flatMap { exists($0) ? $0 : nil }
+        // The Python backend needs the sources of the core, the engine only the files for the goggles.
+        let upstream = engine == nil
+            ? first(bundled: ["upstream"], homebrew: [], marker: "orchestrator/deploy_goggles3.py")
+            : first(bundled: ["upstream"], homebrew: [], marker: "goggles-mods/dist/SHA256SUMS.txt")
         let found: [(Toolchain.Tool, String?)] = [
             (.python, first(bundled: ["python/bin/python3"], homebrew: ["bin/python3"])),
             (.backend, first(bundled: ["backend/gl_backend.py"], homebrew: [])),
-            (.upstream, first(bundled: ["upstream"], homebrew: [], marker: "orchestrator/deploy_goggles3.py")),
+            (.upstream, upstream),
             (.pyusb, first(bundled: ["pydeps"], homebrew: [], marker: "usb/core.py")),
             (.adb, first(bundled: ["bin/adb"], homebrew: ["bin/adb"])),
             (.ffmpeg, first(bundled: ["bin/ffmpeg"], homebrew: ["bin/ffmpeg"])),
@@ -88,7 +111,7 @@ public struct ToolLocator: Sendable {
         let paths = found.reduce(into: [Toolchain.Tool: String]()) { result, entry in
             if let path = entry.1 { result[entry.0] = path }
         }
-        return Toolchain(paths: paths)
+        return Toolchain(paths: paths, engine: engine)
     }
 
     private func first(bundled: [String], homebrew: [String], marker: String? = nil) -> String? {

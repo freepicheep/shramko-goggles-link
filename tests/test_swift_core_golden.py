@@ -5,11 +5,13 @@ as it is now: a change here that the Swift does not follow has to show up as a f
 When this fails: run the script it names, then make `swift test` in swift-core pass again."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
 
-SWIFT = Path(__file__).resolve().parents[1] / 'swift-core'
+ROOT = Path(__file__).resolve().parents[1]
+SWIFT = ROOT / 'swift-core'
 
 
 def script(name):
@@ -28,3 +30,18 @@ def test_recordings_are_current(name, folder):
         stored = json.loads((golden / file).read_text(encoding='utf-8'))
         assert json.loads(json.dumps(document)) == stored, \
             '%s is out of date: run python3 swift-core/scripts/%s.py' % (file, name)
+
+
+def test_only_three_files_reach_the_goggles():
+    """USB, adb and the receiver's connection. Everything else goes through them, so a review knows where to look."""
+    def files(folder, pattern):
+        return {p.name for p in (ROOT / folder).rglob('*.swift') if re.search(pattern, p.read_text(encoding='utf-8'))}
+
+    core, engine = 'swift-core/Sources', 'mac-app/app/Sources/GogglesEngine'
+    assert files(core, r'import IO(Kit|USBHost)|IOUSB|DeviceRequest') == {'MacUSB.swift'}
+    assert files(core, r'\bProcess\(\)|posix_spawn|NSTask') == {'Adb.swift'}
+    assert files(core, r'\bplatformSocket\(|\bsocket\(') == {'ReceiverLink.swift'}
+    # service mode is switched on in one place, after the goggles have said who they are
+    assert files(core, r'\.serviceModeRequest\(') == {'GogglesConnection.swift'}
+    # the Mac's engine names the bus and nothing below it
+    assert not files(engine, r'\bProcess\(\)|posix_spawn|NSTask|IOUSB|\bsocket\(|BulkLink|GogglesConnection|Duml')

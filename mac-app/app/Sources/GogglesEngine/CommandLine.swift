@@ -1,0 +1,131 @@
+import Foundation
+import GogglesLinkCore
+
+/// What the app asks for: the arguments of backend/gl_backend.py.
+struct Request: Equatable {
+    enum Command: Equatable {
+        case run(Stream), uninstall, detect
+        var name: String {
+            switch self {
+            case .run: "run"
+            case .uninstall: "uninstall"
+            case .detect: "detect"
+            }
+        }
+    }
+
+    struct Stream: Equatable {
+        /// nil = the test picture.
+        var target: CaptureOptions.Target?
+        var framing = StreamSettings()
+        var showsFrameRate = false
+        var fps = 100, megabits = 30.0
+        /// For the log: what was asked for and is done otherwise.
+        var notes: [String] = []
+    }
+
+    struct Problem: Error, Equatable { let text: String }
+
+    var command: Command
+    /// Stop cleanly when the program that started this one is gone.
+    var watchesParent = false
+
+    init(_ arguments: [String]) throws(Problem) {
+        var rest = arguments[...]
+        if rest.first == "--watch-parent" {
+            watchesParent = true
+            rest.removeFirst()
+        }
+        switch rest.popFirst() {
+        case "run": command = .run(try Self.stream(rest))
+        case "uninstall" where rest.isEmpty: command = .uninstall
+        case "detect" where rest.isEmpty: command = .detect
+        default: throw Problem(text: "usage: gl-engine [--watch-parent] run|uninstall|detect")
+        }
+    }
+
+    private static let largestBitrate = 60.0
+    private static let pictureOptions: Set = ["--source", "--picture", "--pan-x", "--pan-y", "--capture-helper", "--window"]
+    private static let senderOptions: Set = ["--display", "--zoom", "--fps", "--preset", "--encoder", "--mbit"]
+
+    /// `--show-fps` and the picture options, then `--`, then the sender's.
+    private static func stream(_ arguments: ArraySlice<String>) throws(Problem) -> Stream {
+        let split = arguments.firstIndex(of: "--") ?? arguments.endIndex
+        let isFlag = { (word: String) in word == "--show-fps" }
+        let picture = try values(arguments[..<split].filter { !isFlag($0) }, pictureOptions)
+        let sender = try values(Array(arguments[split...].dropFirst()), senderOptions)
+
+        var stream = Stream()
+        stream.showsFrameRate = arguments[..<split].contains(where: isFlag)
+        stream.framing = StreamSettings(
+            zoom: try number(sender, "--zoom", in: StreamSettings.zoomRange) ?? 1,
+            picture: try choice(picture, "--picture") ?? .fit,
+            panX: try number(picture, "--pan-x", in: StreamSettings.panRange) ?? StreamSettings.panCentre,
+            panY: try number(picture, "--pan-y", in: StreamSettings.panRange) ?? StreamSettings.panCentre)
+
+        switch picture["--source"] ?? "desktop" {
+        case "test": break
+        case "desktop":
+            if let id = try number(picture, "--window", in: 1...Double(UInt32.max)) {
+                stream.target = .window(UInt32(id))
+            } else {
+                stream.target = .display(Int(try number(sender, "--display", in: 0...15) ?? 0))
+            }
+        default: throw Problem(text: "--source must be desktop or test")
+        }
+
+        switch try choice(sender, "--preset") ?? StreamSettings.Preset.automatic {
+        case .automatic, .latency, .fps: (stream.fps, stream.megabits) = (100, 30)
+        case .quality: (stream.fps, stream.megabits) = (100, 50)
+        }
+        if let text = sender["--fps"] {
+            guard let rate = Int(text).flatMap(StreamSettings.FrameRate.init), rate != .automatic else {
+                throw Problem(text: "--fps must be 50 or 100, got \(text)")
+            }
+            stream.fps = rate.rawValue
+        }
+        if let asked = try number(sender, "--mbit", in: 1...200) {
+            stream.megabits = min(asked, largestBitrate)
+            if asked > largestBitrate { stream.notes.append("Bitrate: \(Int(largestBitrate)) Mbit/s is the most this program sends.") }
+        }
+        if try choice(sender, "--encoder") == StreamSettings.Encoder.x264 {
+            stream.notes.append("This version encodes with Apple's encoder only; libx264 is not in it.")
+        }
+        return stream
+    }
+
+    private static func values(_ arguments: [String], _ known: Set<String>) throws(Problem) -> [String: String] {
+        var values: [String: String] = [:]
+        var rest = arguments[...]
+        while let name = rest.popFirst() {
+            guard known.contains(name), let value = rest.popFirst() else {
+                throw Problem(text: "unknown or incomplete option: \(name)")
+            }
+            values[name] = value
+        }
+        return values
+    }
+
+    private static func choice<T: RawRepresentable & CaseIterable>(_ values: [String: String], _ name: String) throws(Problem) -> T?
+    where T.RawValue == String {
+        guard let text = values[name] else { return nil }
+        guard let value = T(rawValue: text) else {
+            throw Problem(text: "\(name) must be one of \(T.allCases.map(\.rawValue).joined(separator: ", ")), got \(text)")
+        }
+        return value
+    }
+
+    private static func number(_ values: [String: String], _ name: String,
+                               in range: ClosedRange<Double>) throws(Problem) -> Double? {
+        guard let text = values[name] else { return nil }
+        guard let value = Double(text), range.contains(value) else {
+            throw Problem(text: "\(name) must be \(range.lowerBound.formatted(.plain))...\(range.upperBound.formatted(.plain)), got \(text)")
+        }
+        return value
+    }
+}
+
+private extension FormatStyle where Self == FloatingPointFormatStyle<Double> {
+    /// The same on every Mac, whatever its language.
+    static var plain: Self { .init(locale: Locale(identifier: "en_US_POSIX")).grouping(.never) }
+}

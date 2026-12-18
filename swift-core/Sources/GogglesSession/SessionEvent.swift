@@ -50,6 +50,12 @@ public struct ConnectedDevice: Equatable, Sendable {
     public var model: String?
     public var firmware: String?
     public var deviceID: String?
+
+    public init(isConnected: Bool = true, isInServiceMode: Bool? = nil, model: String? = nil, firmware: String? = nil,
+                deviceID: String? = nil) {
+        (self.isConnected, self.isInServiceMode) = (isConnected, isInServiceMode)
+        (self.model, self.firmware, self.deviceID) = (model, firmware, deviceID)
+    }
 }
 
 public enum SessionEvent: Sendable {

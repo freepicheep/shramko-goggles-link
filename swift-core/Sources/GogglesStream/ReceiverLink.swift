@@ -142,7 +142,7 @@ public final class OpentrackSender: Sendable {
         }
     }
 
-    func send(_ pose: Eyepiece.Pose) {
+    public func send(_ pose: Eyepiece.Pose) {
         let packet = Self.packet(pose)
         _ = withAddress("127.0.0.1", port) { sendto(socket, packet, packet.count, 0, $0, $1) }
     }

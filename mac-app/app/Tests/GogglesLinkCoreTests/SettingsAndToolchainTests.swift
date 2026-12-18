@@ -152,6 +152,40 @@ struct ToolchainTests {
     }
 }
 
+@Suite("The engine in place of Python")
+struct EngineToolchainTests {
+    private let engine = "/App/Resources/../MacOS/gl-engine"
+    private let files = "/App/Resources/upstream/goggles-mods/dist/SHA256SUMS.txt"
+
+    private func toolchain(_ existing: Set<String>) -> Toolchain {
+        ToolLocator(resources: "/App/Resources", exists: { existing.contains($0) }).locate()
+    }
+
+    @Test("It needs only adb and the files for the goggles")
+    func needs() throws {
+        #expect(toolchain([engine]).missing == [.upstream, .adb])
+        #expect(toolchain([engine, files]).command(backendArguments: [], baseEnvironment: [:]) == nil)
+
+        let complete = toolchain([engine, files, "/opt/homebrew/bin/adb"])
+        let command = try #require(complete.command(
+            backendArguments: ["--watch-parent", "detect"],
+            baseEnvironment: ["HOME": "/Users/x", "TMPDIR": "/t", "DYLD_INSERT_LIBRARIES": "/tmp/evil.dylib"]))
+
+        #expect(complete.isComplete)
+        #expect(command == BackendCommand(
+            executable: engine, arguments: ["--watch-parent", "detect"],
+            environment: ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/Users/x", "TMPDIR": "/t", "LANG": "en_US.UTF-8",
+                          "GL_UPSTREAM": "/App/Resources/upstream", "SHRAMKO_ADB": "/opt/homebrew/bin/adb"]))
+    }
+
+    @Test("Without it nothing changes")
+    func absent() {
+        #expect(toolchain([files, "/opt/homebrew/bin/adb"]).engine == nil)
+        #expect(toolchain([files, "/opt/homebrew/bin/adb"]).missing.contains(.python))
+        #expect(toolchain([files]).missing.contains(.upstream))
+    }
+}
+
 @Suite("Hilfetexte")
 struct GuidanceTests {
     @Test("Jeder Zustand hat einen Statustext", arguments: BackendState.allCases)
