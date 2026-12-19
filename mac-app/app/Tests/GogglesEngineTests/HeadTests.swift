@@ -143,9 +143,13 @@ struct HeadFeedTests {
     @Test func steadyAndFresh() async throws {
         let watcher = Watcher(), feed = HeadFeed(watcher, predictMilliseconds: 0), shown = Locked(0)
         feed.start(fps: 50, show: { _ in shown.with { $0 += 1 } }, fail: { Issue.record("\($0)") })
+        // Counted from the first picture: the graphics card's set-up takes its time on some computers.
+        for _ in 0..<500 where shown.value == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        let first = shown.value, start = Date()
         try await Task.sleep(for: .seconds(1))
         let without = shown.value, began = Date()       // no pose yet: straight ahead, at the full rate
-        #expect((40...53).contains(without), "\(without)")
+        let rateWithout = Double(without - first) / began.timeIntervalSince(start)
+        #expect((40...53).contains(rateWithout), "\(rateWithout)")
         #expect(watcher.heads.value.allSatisfy { $0.0 == HeadAngles() && !$0.1 })
         for n in 1...50 {
             feed.turn(pose(n, yaw: Float(100 + n)))
