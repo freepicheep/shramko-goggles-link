@@ -19,7 +19,7 @@ struct ProgramTests {
 
     @Test(arguments: [["fly"], ["run", "--fps", "60"], ["run", "--fps"], ["run", "--mbit", "61"], ["run", "--mbit", "nan"],
                       ["run", "--output", "1.5"], ["run", "--output", "-1"], ["run", "--zoom", "1"], ["uninstall", "--fps", "50"],
-                      ["detect", "now"]])
+                      ["detect", "now"], ["restore-usb", "now"], ["driver-step", "restore"]])
     func badOptions(arguments: [String]) {
         #expect(throws: Request.Problem.self) { try Request(arguments) }
         #expect(Program.run(arguments, Places(environment: [:], program: URL(fileURLWithPath: "/x/y")), on: NoBus()) == 2)
@@ -47,6 +47,24 @@ struct ProgramTests {
         #expect(lines.map { EventLine($0) } == [.event(.warning("hot")), .problem(.init(.gogglesLost, "gone")), .exit(1)])
         let journaled = try String(contentsOf: journal, encoding: .utf8).split(separator: "\n").map { $0.dropFirst(24) }
         #expect(journaled == ["WARNING: hot", "Problem (goggles_lost): gone"])
+    }
+
+    @Test func theDriverIsNotGivenBackWhileDJIAssistantRuns() throws {
+        struct Bus: USBBus {
+            var assistantRuns = false
+            let restored = Locked(false)
+            func devices() -> [USBDeviceDescription] { [] }
+            func link(to: USBDeviceDescription, interface: Int, endpoints: Duml.Endpoints) -> NoLink { fatalError() }
+            func checkForAssistant() throws(USBError) { if assistantRuns { throw .assistantRuns("open") } }
+            func restoreDriver(log: (String) -> Void) { restored.value = true }
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let places = Places(environment: ["LOCALAPPDATA": folder.path], program: URL(fileURLWithPath: "/x/y"))
+        let closed = Bus(), open = Bus(assistantRuns: true)
+        #expect(Program.run(["restore-usb"], places, on: closed) == 0 && closed.restored.value)
+        #expect(Program.run(["restore-usb"], places, on: open) == 1 && !open.restored.value)
+        #expect(Program.run(["detect"], places, on: open) == 1)
     }
 
     private struct NoBus: USBBus {

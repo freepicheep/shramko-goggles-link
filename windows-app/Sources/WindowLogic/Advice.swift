@@ -56,8 +56,10 @@ public struct Advice: Equatable, Sendable {
         case .adbMissing:
             Advice("adb is missing", "Put adb.exe from Android's platform-tools next to this program.")
         case .noDriver:
-            Advice("Windows has no driver for the goggles yet", "Start the released Shramko Goggles Link app once with these goggles: "
-                   + "it installs the driver. Then come back here.")
+            Advice("The USB driver was not set up", "The goggles need it once on each PC. Connect again and click Yes when Windows asks.")
+        case .assistantOpen:
+            Advice("DJI Assistant 2 is open", "Nothing was sent to the goggles. If it is updating firmware, let that finish first: "
+                   + "cutting it off can leave the goggles unusable. Then close it and connect again.")
         case .notGoggles3:
             Advice("These are not DJI Goggles 3", "This program only works with DJI Goggles 3. Nothing was changed on the device.")
         case .twoGoggles: Advice("Several goggles are connected", "Connect only one pair.")

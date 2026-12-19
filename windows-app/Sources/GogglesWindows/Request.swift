@@ -8,7 +8,7 @@ public struct ScreenID: Hashable, Codable, Sendable {
 
 /// What the user typed.
 public struct Request: Equatable, Sendable {
-    public enum Command: String, Sendable { case run, uninstall, detect, screens, help }
+    public enum Command: String, Sendable { case run, uninstall, detect, screens, restoreUSB = "restore-usb", help }
 
     /// For the program that starts this one: what happens comes as JSON lines (`EventLine`), and the end of stdin is the stop.
     static let events = "--events"
@@ -20,6 +20,7 @@ public struct Request: Equatable, Sendable {
         goggles-link detect            say which goggles are connected; changes nothing
         goggles-link uninstall         take the receiver off the goggles
         goggles-link screens           list this PC's screens and their numbers
+        goggles-link restore-usb       give the goggles' USB link back to DJI Assistant 2, when it does not see them
 
           --output N       the screen on the graphics card (0)
           --adapter N      the graphics card the screen is on (0)

@@ -16,8 +16,11 @@ public enum Program {
         #if os(Windows)
         Console.prepare()
         let program = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
+        // This program with administrator rights, started by itself for one step.
+        if let step = DriverStep(Array(CommandLine.arguments.dropFirst())) { exit(Int32(bitPattern: WindowsUSB.perform(step))) }
         let places = Places(environment: ProcessInfo.processInfo.environment, program: program)
-        let code = run(Array(CommandLine.arguments.dropFirst()), places, on: WindowsUSB())
+        let path = program.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } }
+        let code = run(Array(CommandLine.arguments.dropFirst()), places, on: WindowsUSB(program: path ?? ""))
         Console.restore()
         exit(code)
         #else
@@ -27,7 +30,7 @@ public enum Program {
     }
 
     static func run<Bus: USBBus & Sendable>(_ arguments: [String], _ places: Places, on bus: Bus) -> Int32 {
-        let isRun = arguments.contains { ["run", "uninstall"].contains($0) }
+        let isRun = arguments.contains { ["run", "uninstall", "restore-usb"].contains($0) }
         let reporter = Reporter(sendsEvents: arguments.contains(Request.events),
                                 journal: isRun ? Reporter.journal(places.environment) : nil)
         let code = run(arguments, places, bus, reporter)
@@ -42,7 +45,7 @@ public enum Program {
             switch request.command {
             case .help: reporter.say(Request.usage)
             case .screens: listScreens(reporter)
-            case .run, .uninstall, .detect: try dispatch(request, places, bus, reporter)
+            case .run, .uninstall, .detect, .restoreUSB: try dispatch(request, places, bus, reporter)
             }
             return Exit.ok
         } catch let problem as Request.Problem {
@@ -56,8 +59,7 @@ public enum Program {
             reporter.problem(problem)
             return problem.code == .secondCopy ? Exit.secondCopy : Exit.problem
         } catch USBError.noDriver(let text) {
-            reporter.problem(SessionProblem(.noDriver, "\(text)\nThis version does not install the driver: start the Shramko Goggles "
-                                            + "Link app for Windows with these goggles once, it does."))
+            reporter.problem(SessionProblem(.noDriver, text))
             return Exit.problem
         } catch {
             reporter.problem(SessionProblem(.internal, "\(error)"))
@@ -77,12 +79,24 @@ public enum Program {
         let options = Session<Bus>.Options(environment: places.environment, home: FileManager.default.homeDirectoryForCurrentUser)
         if request.command == .detect {
             let none = ReceiverFiles(folder: URL(fileURLWithPath: "."))
-            return try Session(bus: bus, adb: NoADB(), files: none, signal: signal, options: options, emit: reporter.report).detect()
+            do {
+                return try Session(bus: bus, adb: NoADB(), files: none, signal: signal, options: options, emit: reporter.report).detect()
+            } catch USBError.noDriver(let text) {
+                throw USBError.noDriver("\(text) \"goggles-link run\" sets the driver up.")
+            }
         }
         #if os(Windows)
         guard let lock = InstanceLock() else { throw SessionProblem(.secondCopy, "Goggles Link is already running on this PC.") }
         defer { withExtendedLifetime(lock) {} }
         #endif
+        if request.command == .restoreUSB {
+            do {
+                try bus.checkForAssistant()
+            } catch USBError.assistantRuns(let text) {
+                throw SessionProblem(.assistantOpen, text)
+            }
+            return try bus.restoreDriver(log: reporter.log)
+        }
         guard let folder = places.receiver else {
             throw SessionProblem(.deployFailed, "The receiver's files (goggles-mods\\dist) were not found next to this program.")
         }

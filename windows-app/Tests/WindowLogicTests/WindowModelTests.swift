@@ -91,6 +91,21 @@ struct WindowModelTests {
         #expect(model.canStart)
     }
 
+    /// Windows asks for administrator rights: the window has to say why.
+    @Test func whatTheUserHasToDoIsShownUntilTheNextStep() async {
+        let model = accepted()
+        model.startStream()
+        engine.say(.event(.state(.waitingForUSB)), .event(.warning("click Yes")))
+        await settled { model.run.notice != nil }
+        #expect(model.run.notice == "click Yes" && model.run.log.last == "WARNING: click Yes")
+        engine.say(.event(.state(.enablingService)))
+        await settled { model.run.notice == nil }
+        #expect(model.run.notice == nil)
+        engine.say(.event(.warning("again")), .exit(0))
+        await settled { !model.run.isRunning }
+        #expect(model.run.notice == nil)
+    }
+
     @Test func problems() async {
         let model = accepted()
         model.startStream()

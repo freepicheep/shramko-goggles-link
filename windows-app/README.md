@@ -11,6 +11,7 @@ goggles-link run                   # Ctrl+C stops; wait until the goggles are ba
 goggles-link screens               # which number each screen has
 goggles-link run --output 1 --fps 50 --mbit 20 --pose-port 4242
 goggles-link uninstall             # take the receiver off the goggles
+goggles-link restore-usb           # give the goggles' USB link back to DJI Assistant 2, when it does not see them
 ```
 
 It uses [swift-core](../swift-core/README.md) for everything on the goggles and
@@ -26,8 +27,10 @@ when the window crashes. What the window knows and does is in `Sources/WindowLog
 
 ## What it needs
 
-- The **WinUSB driver** on the goggles' USB link. The released app installs it: start it once with the goggles connected. This
-  program only says when it is missing.
+- A **USB driver** for the goggles' link: Windows' own WinUSB, or the one DJI Assistant 2 installs (libusb0). When there is none, the
+  program sets WinUSB up. That needs administrator rights once, so Windows asks. `restore-usb` undoes it.
+- **DJI Assistant 2 closed.** While it runs nothing is sent to the goggles: it may be updating their firmware, and an update that is
+  cut off can leave them unusable. This program never closes it by itself.
 - **adb.exe** next to the program, on `PATH`, or named by `SHRAMKO_ADB`.
 - **sgl-capture-win.exe** next to the program, in `windows-native/` of the checkout, or named by `SHRAMKO_NATIVE_HELPER`.
 - **goggles-mods/dist** next to the program or in the checkout.
@@ -48,7 +51,7 @@ swift build --package-path ui -c release      # the window
 
 ## Not here yet
 
-- DJI Assistant 2's own USB driver (libusb0), and the installation of WinUSB.
+- Goggles 3 that Windows lists under the Integra's name: they are refused. The released app asks them who they are.
 - A picture that says why the stream is paused (goggles too hot, battery low): the picture stops without it, and the window says why.
 - In the window: other languages than English, the pages of the released app (reports, updates, community).
 - Dimming a picture that stands still, zoom, one window instead of the screen, 360° video, analog, Goggles 2 and Integra.

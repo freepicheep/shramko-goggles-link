@@ -95,7 +95,7 @@ private struct StatusCard: View {
                 }
                 Text(advice.title).font(.title3).emphasized()
             }
-            if let text = advice.text { Text(text).wrapping() }
+            if let text = model.run.notice ?? advice.text { Text(text).wrapping() }
             if let device = model.run.device, let name = device.model {
                 Text(name + (device.firmware.map { ", firmware \($0)" } ?? "")).font(.caption).foregroundColor(Look.quiet)
             }
