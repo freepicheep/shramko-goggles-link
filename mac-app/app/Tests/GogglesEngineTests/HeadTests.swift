@@ -136,6 +136,33 @@ private func film(_ count: Int, fps: Int32 = 30, named name: String = "film.mp4"
     return file
 }
 
+/// What a thread that only waits manages at a steady rate. A shared computer (GitHub's) wakes it 30 to 90 ms late at times,
+/// and no picture can come while the computer does not wake us.
+private final class BareClock: Sendable {
+    private let ticks = Locked(0), isOver = Locked(false)
+    var count: Int { ticks.value }
+
+    init(fps: Int) {
+        let thread = Thread { [ticks, isOver] in
+            let gate = NSCondition(), period = 1 / Double(fps)
+            var due = ProcessInfo.processInfo.systemUptime
+            while !isOver.value {
+                let now = ProcessInfo.processInfo.systemUptime
+                if now >= due {
+                    due = max(due + period, now)
+                    ticks.with { $0 += 1 }
+                } else {
+                    gate.withLock { _ = gate.wait(until: Date(timeIntervalSinceNow: due - now)) }
+                }
+            }
+        }
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    func stop() { isOver.value = true }
+}
+
 @Suite("Pictures that follow the head", .serialized)
 struct HeadFeedTests {
     private func pose(_ n: Int, yaw: Float) -> Eyepiece.Pose { .init(time: UInt64(n) * 10_000, yaw: yaw, pitch: 0, roll: 0) }
@@ -144,20 +171,26 @@ struct HeadFeedTests {
         let watcher = Watcher(), feed = HeadFeed(watcher, predictMilliseconds: 0), shown = Locked(0), times = Locked<[Date]>([])
         feed.start(fps: 50, show: { _ in shown.with { $0 += 1 }; times.with { $0.append(Date()) } }, fail: { Issue.record("\($0)") })
         // Counted from the first picture: the graphics card's set-up takes its time on some computers.
-        for _ in 0..<500 where shown.value == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<500 { if shown.value > 0 { break }; try await Task.sleep(for: .milliseconds(10)) }
+        let clock = BareClock(fps: 50)
+        defer { clock.stop() }
+        // 40 of 50 wherever the computer keeps time; where it does not, nearly what it lets a bare clock have.
+        func least(_ ticks: Int, in seconds: Double) -> Double { min(40, 0.8 * Double(ticks) / seconds) }
         let first = shown.value, start = Date()
         try await Task.sleep(for: .seconds(1))
         let without = shown.value, began = Date()       // no pose yet: straight ahead, at the full rate
-        let rateWithout = Double(without - first) / began.timeIntervalSince(start)
-        #expect((40...53).contains(rateWithout), "\(rateWithout); gaps in ms: \(zip(times.value, times.value.dropFirst()).map { Int($1.timeIntervalSince($0) * 1000) })")
+        let ticks = clock.count, rateWithout = Double(without - first) / began.timeIntervalSince(start)
+        let leastWithout = least(ticks, in: began.timeIntervalSince(start))
+        #expect((leastWithout...53).contains(rateWithout), "\(rateWithout), bare clock \(ticks); gaps in ms: \(zip(times.value, times.value.dropFirst()).map { Int($1.timeIntervalSince($0) * 1000) })")
         #expect(watcher.heads.value.allSatisfy { $0.0 == HeadAngles() && !$0.1 })
         for n in 1...50 {
             feed.turn(pose(n, yaw: Float(100 + n)))
             try await Task.sleep(for: .milliseconds(20))
         }
         feed.stop()
-        let count = shown.value, rate = Double(count - without) / Date().timeIntervalSince(began)
-        #expect((40...53).contains(rate), "\(rate) a second: never faster than the stream, however many poses come")
+        let count = shown.value, seconds = Date().timeIntervalSince(began), rate = Double(count - without) / seconds
+        let ticksWith = clock.count - ticks
+        #expect((least(ticksWith, in: seconds)...53).contains(rate), "\(rate) a second, bare clock \(ticksWith) in \(seconds) s: never faster than the stream, however many poses come")
         let (last, isTracked) = try #require(watcher.heads.value.last)
         #expect(isTracked && last.yaw > 40)      // from the first pose on
         try await Task.sleep(for: .milliseconds(100))
