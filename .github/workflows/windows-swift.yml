@@ -55,6 +55,12 @@ jobs:
           if ($LASTEXITCODE) { throw "windows-app: exit code $LASTEXITCODE" }
           swift build -c release --static-swift-stdlib
           if ($LASTEXITCODE) { throw "release build: exit code $LASTEXITCODE" }
+      # Only that it compiles: the window needs a person in front of it.
+      - name: Release build of the window (windows-app/ui/)
+        shell: pwsh
+        run: |
+          swift build --package-path windows-app/ui -c release
+          if ($LASTEXITCODE) { throw "window: exit code $LASTEXITCODE" }
       - name: The program with the capture helper and the receiver's files
         shell: pwsh
         run: |
