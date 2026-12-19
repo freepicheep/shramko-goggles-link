@@ -10,8 +10,9 @@
 # Job `app` (lead 37): the Mac app of swissgenfpv (mac-app/) with the core of this repository, as
 # ShramkoGogglesLink-macOS-app-<version>-<arch>.zip; its Swift tests and the helper's tests, then the checks of
 # mac-app/scripts/check_app.sh on the app unpacked from that zip, with a negative control of the signature.
-# Job `swift` (train 1.8.0): `swift build` and `swift test` of every Swift package under mac-app/ on each pull request
-# that touches mac-app/ or this file (pull_request, never pull_request_target: a fork's run gets a read-only token
+# It builds the app twice: with the Python helper (--python-engine), and with gl-engine, build_app.sh's default.
+# Job `swift` (train 1.8.0): `swift build` and `swift test` of swift-core/ and every Swift package under mac-app/ on each
+# pull request that touches mac-app/, swift-core/ or this file (pull_request, never pull_request_target: a fork's run gets a read-only token
 # and no secrets; this workflow uses none). The two jobs that build packages do not run on pull requests.
 name: macos
 
@@ -21,6 +22,7 @@ on:
   pull_request:
     paths:
       - 'mac-app/**'
+      - 'swift-core/**'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
 
@@ -215,7 +217,7 @@ jobs:
         timeout-minutes: 20
         run: |
           export SHRAMKO_MAC_DEPS="$PWD/build/macos-deps" SHRAMKO_COMMIT="${GITHUB_SHA::7}"
-          mac-app/scripts/build_app.sh --no-tests
+          mac-app/scripts/build_app.sh --python-engine --no-tests
       - name: Zip
         run: |
           mkdir -p build/out build/unzipped
@@ -233,6 +235,23 @@ jobs:
           fi
           grep -q 'signature of the app does not verify' neg.log || { cat neg.log; echo "NEG BAD: failed for another reason"; exit 1; }
           echo "NEG OK: $(grep '^ERROR' neg.log)"
+      - name: The app with the Swift engine (build, zip, check from the zip)
+        timeout-minutes: 15
+        run: |
+          export SHRAMKO_MAC_DEPS="$PWD/build/macos-deps" SHRAMKO_COMMIT="${GITHUB_SHA::7}"
+          mac-app/scripts/build_app.sh --no-tests
+          SWIFT_ZIP="ShramkoGogglesLink-macOS-app-swift-$VER-$ARCH.zip"; echo "SWIFT_ZIP=$SWIFT_ZIP" >> "$GITHUB_ENV"
+          mkdir -p build/unzipped-swift
+          ditto -c -k --keepParent "mac-app/dist/Shramko Goggles Link.app" "build/out/$SWIFT_ZIP"
+          ditto -x -k "build/out/$SWIFT_ZIP" build/unzipped-swift
+          test -x "build/unzipped-swift/Shramko Goggles Link.app/Contents/MacOS/gl-engine"
+          mac-app/scripts/check_app.sh "build/unzipped-swift/Shramko Goggles Link.app" "$VER" "$ARCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ env.SWIFT_ZIP }}
+          path: build/out/${{ env.SWIFT_ZIP }}
+          retention-days: 30
+          if-no-files-found: error
       - name: One window, minimised and closed (record only)
         timeout-minutes: 5
         run: mac-app/scripts/check_window.sh "build/unzipped/Shramko Goggles Link.app" || echo "not proven on this runner"
@@ -293,12 +312,13 @@ jobs:
           persist-credentials: false
       - name: Toolchain
         run: sw_vers; xcodebuild -version; swift --version
-      - name: swift build and swift test of every package under mac-app/
+      - name: swift build and swift test of swift-core/ and every package under mac-app/
         timeout-minutes: 25
         run: |
           export GL_SNAPSHOT_DIR="$RUNNER_TEMP/mac-shots"; mkdir -p "$GL_SNAPSHOT_DIR"
           packages="$(find mac-app -name Package.swift -not -path '*/.build/*' | sort)"
           test -n "$packages" || { echo "no Package.swift under mac-app/"; exit 1; }
+          packages="swift-core/Package.swift $packages"
           if [ -f mac-app/player-recorder/scripts/make_fixtures.py ]; then
             python3 mac-app/player-recorder/scripts/make_fixtures.py    # the three derived H.264 vectors, SHA-256 checked
           fi
