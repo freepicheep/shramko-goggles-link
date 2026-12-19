@@ -26,7 +26,7 @@ struct CommunityBar: View {
         .sheet(item: Binding(get: { model.sheet }, set: { model.sheet = $0 })) { sheet in
             switch sheet {
             case .people: PeopleSheet(title: model.peopleTitle, community: model.community, onClose: close)
-            case .analog: AnalogSheet(onClose: close)
+            case .analog: AnalogSheet(model: model.analog, onStopStream: model.stop, onClose: close)
             }
         }
     }

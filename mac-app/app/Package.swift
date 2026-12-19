@@ -9,7 +9,12 @@ let package = Package(
     targets: [
         // Pure logic: events, state, settings, tool lookup. No AppKit, fully unit-tested.
         .target(name: "GogglesLinkCore"),
-        .executableTarget(name: "GogglesLink", dependencies: ["GogglesLinkCore"]),
+        .executableTarget(name: "GogglesLink", dependencies: [
+            "GogglesLinkCore",
+            .product(name: "GogglesAnalog", package: "swift-core"),
+            .product(name: "GogglesProtocol", package: "swift-core"),
+            .product(name: "GogglesUSB", package: "swift-core"),
+        ]),
         // Screen capture helper the backend starts in place of ffmpeg (backend/gl_capture.py).
         .executableTarget(name: "gl-capture", dependencies: ["GogglesLinkCore"]),
         // The goggles without Python, ffmpeg and libusb: what swift-core needs from macOS.
@@ -28,7 +33,10 @@ let package = Package(
             "GogglesEngine", "GogglesLinkCore", .product(name: "GogglesView", package: "swift-core"),
         ]),
         .testTarget(name: "GogglesLinkCoreTests", dependencies: ["GogglesLinkCore"]),
-        .testTarget(name: "GogglesLinkAppTests", dependencies: ["GogglesLink", "GogglesLinkCore"]),
+        .testTarget(name: "GogglesLinkAppTests", dependencies: [
+            "GogglesLink", "GogglesLinkCore",
+            .product(name: "GogglesAnalog", package: "swift-core"),
+        ]),
     ],
     swiftLanguageModes: [.v6]
 )

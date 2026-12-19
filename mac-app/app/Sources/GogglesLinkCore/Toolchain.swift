@@ -81,20 +81,28 @@ public struct ToolLocator: Sendable {
     public static let homebrewPrefixes = ["/opt/homebrew", "/usr/local"]   // Apple Silicon, Intel
 
     private let resources: String?
+    private let executableDirectory: String?
     private let exists: @Sendable (String) -> Bool
 
     /// - Parameters:
     ///   - resources: the app bundle's Resources folder (or the project folder in a development run).
+    ///   - executableDirectory: folder of the running binary; checked for `gl-engine` when not bundled.
     ///   - exists: file check, replaced in tests.
     public init(resources: String?,
+                executableDirectory: String? = nil,
                 exists: @escaping @Sendable (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) {
         self.resources = resources
+        self.executableDirectory = executableDirectory
         self.exists = exists
     }
 
     public func locate() -> Toolchain {
         // Next to the app's own program; a build with --python-engine does not have it.
-        let engine = resources.map { "\($0)/../MacOS/gl-engine" }.flatMap { exists($0) ? $0 : nil }
+        let engineCandidates = [
+            resources.map { "\($0)/../MacOS/gl-engine" },
+            executableDirectory.map { "\($0)/gl-engine" },
+        ].compactMap { $0 }
+        let engine = engineCandidates.first(where: exists)
         // The Python backend needs the sources of the core, the engine only the files for the goggles.
         let upstream = engine == nil
             ? first(bundled: ["upstream"], homebrew: [], marker: "orchestrator/deploy_goggles3.py")

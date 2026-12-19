@@ -235,6 +235,7 @@ fi
 fi       # SHRAMKO_MAC_DEPS or the build Mac's own tools
 cp "$ROOT/app/Resources/AppIcon.icns" "$RES/AppIcon.icns"     # drawn by scripts/make_icon.swift
 cp "$CORE/gui/ui/community/snapshot.json" "$RES/community.json"     # the people; the window shows them
+cp "$CORE/gui/analog_channel_builtin.json" "$CORE/gui/analog_channel_builtin.json.sig" "$RES/"     # signed built-in analog channel floor
 cp -R "$ROOT/app/Resources/en.lproj" "$ROOT/app/Resources/de.lproj" "$RES/"   # English source, German translation
 cp "$ROOT/LICENSE" "$RES/LICENSE"
 

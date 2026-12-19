@@ -1,5 +1,7 @@
 import Foundation
+import GogglesAnalog
 import GogglesLinkCore
+import GogglesProtocol
 import Observation
 import os
 
@@ -32,9 +34,13 @@ final class AppModel {
     private(set) var community: Community?
     /// The sheet that is open over the window.
     var sheet: WindowSheet?
+    /// Native Swift Analog FPV panel controller.
+    let analog: AnalogModel
 
     private let defaults: UserDefaults
     private let locator: ToolLocator
+    private let streamRunningFlag: Locked<Bool>
+    private let adbPathBox: Locked<String?>
     private var backend: BackendProcess?
     private var poller: Task<Void, Never>?
     private var hasAskedForScreenRecording = false
@@ -44,12 +50,24 @@ final class AppModel {
 
     init(defaults: UserDefaults = .standard, community: Community? = nil) {
         self.defaults = defaults
-        self.locator = ToolLocator(resources: Self.resourcesRoot())
-        self.toolchain = locator.locate()
+        let resources = Self.resourcesRoot()
+        let execDir = Bundle.main.executableURL?.deletingLastPathComponent().path
+        self.locator = ToolLocator(resources: resources, executableDirectory: execDir)
+        let initialToolchain = locator.locate()
+        self.toolchain = initialToolchain
         self.hasAcceptedTerms = defaults.integer(forKey: Self.termsKey) >= Self.termsVersion
         self.showsConnectGuide = !defaults.bool(forKey: Self.guideKey)
         self.settings = Self.loadSettings(from: defaults)
         self.community = community ?? Self.bundledCommunity()
+        let runningFlag = Locked(false)
+        self.streamRunningFlag = runningFlag
+        let adbPathBox = Locked<String?>(initialToolchain.paths[.adb])
+        self.adbPathBox = adbPathBox
+        self.analog = AnalogModel(
+            adbPath: { adbPathBox.value.map(URL.init(fileURLWithPath:)) },
+            builtinChannel: Self.bundledAnalogChannel(),
+            sessionBusy: { runningFlag.value }
+        )
         refreshEnvironment()
         poller = Task { [weak self] in
             while !Task.isCancelled {
@@ -67,6 +85,7 @@ final class AppModel {
 
     var canStart: Bool {
         hasAcceptedTerms && toolchain.isComplete && isIdle
+            && analog.pcScreenGate == nil
             && (!settings.needsScreenRecording || screenRecordingAllowed)
             && (!settings.followsHead || canFollowHead)
             && (settings.source != .film || hasFilm)
@@ -124,6 +143,7 @@ final class AppModel {
         guard hasAcceptedTerms, !showsConnectGuide else { return }
         self.sheet = sheet
         if sheet == .people { refreshCommunity() }
+        if sheet == .analog { analog.open() }
     }
 
     /// The Mac sees the goggles on USB (or is already talking to them).
@@ -177,7 +197,10 @@ final class AppModel {
 
     func refreshEnvironment() {
         let found = locator.locate()
-        if found != toolchain { toolchain = found }
+        if found != toolchain {
+            toolchain = found
+            adbPathBox.value = found.paths[.adb]
+        }
         let usb = SystemProbes.djiDeviceOnUSB()
         if usb != djiDeviceOnUSB { djiDeviceOnUSB = usb }
         let allowed = SystemProbes.screenRecordingAllowed()
@@ -219,6 +242,7 @@ final class AppModel {
         do {
             try process.start()
             backend = process
+            streamRunningFlag.value = true
             if kind == .stream {
                 streamActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
                                                                        reason: "Streaming to the goggles")
@@ -239,6 +263,7 @@ final class AppModel {
     private func backendEnded(exitCode: Int) {
         snapshot = snapshot.ended(exitCode: exitCode)
         backend = nil
+        streamRunningFlag.value = false
         if let streamActivity {
             ProcessInfo.processInfo.endActivity(streamActivity)
         }
@@ -262,6 +287,19 @@ final class AppModel {
             if let data = try? Data(contentsOf: folder.appendingPathComponent(path)),
                let community = Community.parse(data) {
                 return community
+            }
+        }
+        return nil
+    }
+
+    private static func bundledAnalogChannel() -> URL? {
+        guard let resources = resourcesRoot() else { return nil }
+        let folder = URL(fileURLWithPath: resources)
+        for path in ["analog_channel_builtin.json", "../gui/analog_channel_builtin.json"] {
+            let candidate = folder.appendingPathComponent(path)
+            if FileManager.default.fileExists(atPath: candidate.path),
+               FileManager.default.fileExists(atPath: candidate.path + ".sig") {
+                return candidate
             }
         }
         return nil
