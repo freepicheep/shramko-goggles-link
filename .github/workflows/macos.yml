@@ -327,7 +327,7 @@ jobs:
             dir="$(dirname "$manifest")"; log="$RUNNER_TEMP/swift-$(echo "$dir" | tr / -).log"
             echo "== $dir"
             ( cd "$dir" && export GL_DEV_ROOT="$PWD/Resources" && swift build && swift test --no-parallel ) > "$log" 2>&1 \
-              || { tail -80 "$log"; echo "FAILED: $dir"; failed="$failed $dir"; }
+              || { tail -80 "$log"; echo "-- what failed:"; grep -E "✘|error:" "$log" | sort -u | head -40; echo "FAILED: $dir"; failed="$failed $dir"; }
             tail -3 "$log"
           done
           test -z "$failed" || { echo "FAILED:$failed"; exit 1; }
