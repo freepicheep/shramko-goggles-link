@@ -82,7 +82,8 @@ final class Output: Sendable {
         let chosen = environment["GL_JOURNAL"] ?? ""
         if chosen.trimmingCharacters(in: .whitespaces).lowercased() == "off" { return nil }
         if !chosen.isEmpty { return URL(fileURLWithPath: chosen) }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Goggles Link/session.log")
+        let home = URL(fileURLWithPath: environment["HOME"] ?? NSHomeDirectory())
+        return home.appendingPathComponent("Library/Logs/Goggles Link/session.log")
     }
 
     private static func open(_ journal: URL) -> FileHandle? {

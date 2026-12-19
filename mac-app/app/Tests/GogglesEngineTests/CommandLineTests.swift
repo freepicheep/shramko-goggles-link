@@ -97,6 +97,7 @@ struct CommandLineTests {
         #expect(Output.journal(["GL_JOURNAL": " OFF "]) == nil)
         #expect(Output.journal(["GL_JOURNAL": "/x/y"])?.path == "/x/y")
         #expect(Output.journal([:])?.path.hasSuffix("/Library/Logs/Goggles Link/session.log") == true)
+        #expect(Output.journal(["HOME": "/x"])?.path == "/x/Library/Logs/Goggles Link/session.log")
     }
 
     @Test func oneCopyPerMac() {
