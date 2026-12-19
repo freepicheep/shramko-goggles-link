@@ -47,7 +47,9 @@ jobs:
           swift --version
           swift test
           if ($LASTEXITCODE) { throw "swift-core: exit code $LASTEXITCODE" }
+      # Goes on after a failure: one run then tells everything that is wrong.
       - name: swift test of windows-app/, then a release build
+        if: ${{ !cancelled() }}
         shell: pwsh
         working-directory: windows-app
         run: |
@@ -57,6 +59,7 @@ jobs:
           if ($LASTEXITCODE) { throw "release build: exit code $LASTEXITCODE" }
       # Only that it compiles: the window needs a person in front of it.
       - name: Release build of the window (windows-app/ui/)
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           swift build --package-path windows-app/ui -c release
