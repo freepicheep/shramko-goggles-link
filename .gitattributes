@@ -16,3 +16,5 @@
 
 # The on-goggles receiver is an aarch64 Android ELF with no file extension.
 goggles-mods/dist/eyepiece_bridge binary
+# Short text stand-ins for the receiver's files, read by the tests of swift-core: their checksums hold on every system
+swift-core/Tests/GogglesDeployTests/Golden/receiver-files/** text eol=lf diff
