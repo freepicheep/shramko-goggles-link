@@ -52,7 +52,6 @@ swift build --package-path ui -c release      # the window
 ## Not here yet
 
 - Goggles 3 that Windows lists under the Integra's name: they are refused. The released app asks them who they are.
-- A picture that says why the stream is paused (goggles too hot, battery low): the picture stops without it, and the window says why.
 - In the window: other languages than English, the pages of the released app (reports, updates, community).
 - Dimming a picture that stands still, zoom, one window instead of the screen, 360° video, analog, Goggles 2 and Integra.
 

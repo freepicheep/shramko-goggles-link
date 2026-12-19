@@ -129,6 +129,6 @@ final class CaptureHelper: PictureSource {
         }
     }
 
-    /// The helper cannot draw one. The stream says so and pauses without a message.
-    func stillPicture(saying text: String) -> [UInt8]? { nil }
+    /// The helper only takes the screen.
+    func stillPicture(saying text: String) -> [UInt8]? { H264.stillPicture(saying: text) }
 }

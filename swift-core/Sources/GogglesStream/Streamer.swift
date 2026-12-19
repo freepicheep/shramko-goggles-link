@@ -117,8 +117,8 @@ public final class Streamer: Sendable {
                       dim: IdleDim(minutes: options.idleMinutes))
         let health = HealthWatch(hooks: hooks, signal: signal, every: timing.healthEvery)
         defer { health.end() }
-        let stills = Stills(hot: source.stillPicture(saying: "Paused: goggles too hot / battery low"),
-                            idle: source.stillPicture(saying: "Paused: still picture - back when the screen changes"))
+        let stills = Stills(hot: source.stillPicture(saying: Self.hotText),
+                            idle: source.stillPicture(saying: Self.idleText))
         if stills.hot == nil { say("Could not make the pause picture; the picture will stop without a message when paused.") }
         say("Streaming with \(source.encoder) (\(source.capture)), \(run.fps) frames per second.")
         var quickFailures = 0
@@ -175,6 +175,8 @@ public final class Streamer: Sendable {
     }
 
     private struct Stills { let hot, idle: [UInt8]? }
+    static let hotText = "Paused: goggles too hot / battery low"
+    static let idleText = "Paused: still picture - back when the screen changes"
 
     private func session(_ run: inout Run, health: HealthWatch, stills: Stills) throws -> SessionEnd {
         let link: any ReceiverLink
