@@ -1,0 +1,82 @@
+# The Windows program in Swift (windows-app/) and the core under it (swift-core/): build and test on GitHub's windows-2022
+# runner, with the capture helper beside it. Nothing here has goggles: the last step only looks for them.
+# Nothing is published or released; the artifact is for a tester, by run id.
+# Swift comes from swift.org through compnerd/gha-setup-swift, pinned by the SHA of its tag's commit, as in ci.yml.
+name: windows-swift
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'swift-core/**'
+      - 'windows-app/**'
+      - 'windows-native/**'
+      - '.github/workflows/windows-swift.yml'
+  pull_request:
+    paths:
+      - 'swift-core/**'
+      - 'windows-app/**'
+      - 'windows-native/**'
+      - '.github/workflows/windows-swift.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f  # v0.5.1
+        with:
+          source: swift.org
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - name: swift test of swift-core/
+        shell: pwsh
+        working-directory: swift-core
+        run: |
+          swift --version
+          swift test
+          if ($LASTEXITCODE) { throw "swift-core: exit code $LASTEXITCODE" }
+      - name: swift test of windows-app/, then a release build
+        shell: pwsh
+        working-directory: windows-app
+        run: |
+          swift test
+          if ($LASTEXITCODE) { throw "windows-app: exit code $LASTEXITCODE" }
+          swift build -c release --static-swift-stdlib
+          if ($LASTEXITCODE) { throw "release build: exit code $LASTEXITCODE" }
+      - name: The program with the capture helper and the receiver's files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out\goggles-mods | Out-Null
+          powershell -ExecutionPolicy Bypass -File windows-native\build.ps1 -Out out\sgl-capture-win.exe
+          if ($LASTEXITCODE) { throw "capture helper: exit code $LASTEXITCODE" }
+          $bin = swift build --package-path windows-app -c release --static-swift-stdlib --show-bin-path
+          Copy-Item "$bin\goggles-link.exe" out\
+          Copy-Item -Recurse goggles-mods\dist out\goggles-mods\dist
+          Copy-Item LICENSE out\
+      - name: It starts, and finds no goggles
+        shell: pwsh
+        run: |
+          $said = & out\goggles-link.exe detect | Out-String
+          $said
+          if ($LASTEXITCODE -or $said -notmatch 'No goggles are connected') { throw "detect: exit code $LASTEXITCODE" }
+          & out\goggles-link.exe fly | Out-Null
+          if ($LASTEXITCODE -ne 2) { throw "a wrong command gave exit code $LASTEXITCODE" }
+          exit 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: goggles-link-windows-${{ github.sha }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: error
