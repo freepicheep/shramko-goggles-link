@@ -22,7 +22,7 @@
 "Done" = "Fertig";
 
 /* Hints under the status line */
-"Plug in the cable first, then switch the goggles on. If they were already on: switch them off and back on with the cable plugged in. Use the original USB-C cable directly on the Mac (no hub, no charge-only cable)." = "Kabel zuerst einstecken, dann die Brille einschalten. War sie vorher schon an: aus- und mit eingestecktem Kabel wieder einschalten. Das Original-USB-C-Kabel direkt am Mac verwenden (kein Hub, kein reines Ladekabel).";
+"Plug in the cable first, then switch the goggles on. If they were already on: switch them off and back on with the cable plugged in. If the Mac loses them as soon as they are on, use a USB-A to USB-C data cable with an adapter: through USB-C on both ends the goggles can take the Mac for a phone." = "Kabel zuerst einstecken, dann die Brille einschalten. War sie vorher schon an: aus- und mit eingestecktem Kabel wieder einschalten. Verliert der Mac die Brille, sobald sie an ist: ein USB-A-auf-USB-C-Datenkabel mit Adapter verwenden. Bei USB-C an beiden Enden kann die Brille den Mac für ein Handy halten.";
 "DJI Assistant 2 or another program is holding the goggles. Please quit it – things will then continue on their own." = "DJI Assistant 2 oder ein anderes Programm hält die Brille. Bitte beenden – es geht dann von selbst weiter.";
 "They may still be starting up. If this lasts, they are most likely switched off and only charging: switch them on. If they are on, switch them off and on again." = "Vielleicht startet sie noch. Dauert es an, ist sie wahrscheinlich ausgeschaltet und lädt nur: Brille einschalten. Ist sie an: aus- und wieder einschalten.";
 "Takes about 20 seconds. Do not press the goggles' buttons in the meantime." = "Dauert etwa 20 Sekunden. Die Tasten der Brille währenddessen nicht drücken.";
@@ -171,9 +171,9 @@
 "Quit DJI Assistant 2" = "DJI Assistant 2 beenden";
 "Close browser tabs that talk to the goggles too. They hold the USB connection, and the goggles then do not answer." = "Schliesse auch Browser-Tabs, die mit der Brille sprechen. Sie belegen die USB-Verbindung, und die Brille antwortet dann nicht.";
 "Plug in the cable first" = "Zuerst das Kabel einstecken";
-"Use a USB-C data cable, straight from the goggles into the Mac, without a hub. Cables that only charge do not work." = "Nimm ein USB-C-Datenkabel, direkt von der Brille in den Mac, ohne Hub. Reine Ladekabel funktionieren nicht.";
+"Best is a USB-A to USB-C data cable with a USB-A adapter on the Mac. Through USB-C on both ends the goggles can take the Mac for a phone, and the Mac then loses them. Cables that only charge do not work." = "Am besten ist ein USB-A-auf-USB-C-Datenkabel mit einem USB-A-Adapter am Mac. Bei USB-C an beiden Enden kann die Brille den Mac für ein Handy halten, und der Mac verliert sie dann. Reine Ladekabel funktionieren nicht.";
 "Then switch the goggles on" = "Dann die Brille einschalten";
-"Wait until they have started. The light on the app icon turns green." = "Warte, bis sie gestartet ist. Das Licht am App-Icon wird grün.";
+"Wait until they show the DJI screen. The light on the app icon must then be green." = "Warte, bis sie die DJI-Ansicht zeigt. Das Licht am App-Icon muss dann grün sein.";
 "Click Connect" = "Auf „Verbinden“ klicken";
 "Setup takes about 20 seconds. Leave the goggles' buttons alone meanwhile. The Mac screen then appears in the goggles." = "Das Einrichten dauert etwa 20 Sekunden. Drücke solange keine Tasten an der Brille. Danach erscheint der Mac-Bildschirm in der Brille.";
 "Got it" = "Alles klar";

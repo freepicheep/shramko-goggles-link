@@ -32,8 +32,9 @@ public enum Guidance {
         case .waitingUSB:
             return String(localized: """
                 Plug in the cable first, then switch the goggles on. If they were already on: \
-                switch them off and back on with the cable plugged in. Use the original USB-C cable \
-                directly on the Mac (no hub, no charge-only cable).
+                switch them off and back on with the cable plugged in. If the Mac loses them as soon as \
+                they are on, use a USB-A to USB-C data cable with an adapter: through USB-C on both ends \
+                the goggles can take the Mac for a phone.
                 """)
         case .usbBusy:
             return String(localized: """
