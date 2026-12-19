@@ -48,6 +48,7 @@ def test_few_files_reach_the_goggles():
     assert files(core, r'\.serviceModeRequest\(') == {'GogglesConnection.swift'}
     # the Mac's engine names the bus and nothing below it
     assert not files(engine, r'\bProcess\(\)|posix_spawn|NSTask|IOUSB|\bsocket\(|BulkLink|GogglesConnection|Duml')
-    # nor the Windows program, which starts one more program: the screen capture
-    assert not files(windows, r'WinUsb|sgl_|\bsocket\(|BulkLink|GogglesConnection|Duml')
-    assert files(windows, r'\bProcess\(\)|CreateProcess|ShellExecute') == {'CaptureHelper.swift'}
+    # nor the Windows program, which starts one more program: the screen capture. Its window only starts the program
+    assert not files(windows, r'WinUsb|sgl_(usb|link|node)|\bsocket\(|BulkLink|GogglesConnection|Duml')
+    assert files(windows, r'\bProcess\(\)|CreateProcess|ShellExecute') == {'CaptureHelper.swift', 'EngineProcess.swift'}
+    assert not files('windows-app/ui/Sources', r'Process|Goggles(USB|Deploy|Stream|Session)|adb')

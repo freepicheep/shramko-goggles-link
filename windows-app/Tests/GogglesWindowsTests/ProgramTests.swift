@@ -13,6 +13,7 @@ struct ProgramTests {
         #expect(request.fps == 50 && request.megabits == 22.5 && request.posePort == 0)
         let plain = try Request(["run"])
         #expect(plain.fps == 100 && plain.megabits == 30 && plain.posePort == 4242 && plain.screen == .init())
+        #expect(try !plain.sendsEvents && Request(["detect", "--events"]).sendsEvents)
         #expect(try Request([]).command == .help && Request(["--help"]).command == .help)
     }
 
@@ -22,6 +23,30 @@ struct ProgramTests {
     func badOptions(arguments: [String]) {
         #expect(throws: Request.Problem.self) { try Request(arguments) }
         #expect(Program.run(arguments, Places(environment: [:], program: URL(fileURLWithPath: "/x/y")), on: NoBus()) == 2)
+    }
+
+    @Test func argumentsSayWhatTheRequestSays() throws {
+        var request = Request()
+        (request.command, request.screen, request.fps, request.megabits) = (.run, .init(adapter: 1, output: 2), 50, 12.5)
+        (request.posePort, request.sendsEvents) = (0, true)
+        #expect(try Request(request.arguments) == request)
+        (request.command, request.sendsEvents) = (.uninstall, false)
+        #expect(request.arguments == ["uninstall"])
+    }
+
+    @Test func eventsForTheWindow() throws {
+        let pipe = Pipe(), journal = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).log")
+        defer { try? FileManager.default.removeItem(at: journal) }
+        let reporter = Reporter(sendsEvents: true, journal: journal, listener: pipe.fileHandleForWriting)
+        reporter.say("Press Ctrl+C to stop.")
+        reporter.report(.warning("hot"))
+        reporter.problem(.init(.gogglesLost, "gone"))
+        reporter.exit(1)
+        try pipe.fileHandleForWriting.close()
+        let lines = pipe.fileHandleForReading.readDataToEndOfFile().split(separator: UInt8(ascii: "\n"))
+        #expect(lines.map { EventLine($0) } == [.event(.warning("hot")), .problem(.init(.gogglesLost, "gone")), .exit(1)])
+        let journaled = try String(contentsOf: journal, encoding: .utf8).split(separator: "\n").map { $0.dropFirst(24) }
+        #expect(journaled == ["WARNING: hot", "Problem (goggles_lost): gone"])
     }
 
     private struct NoBus: USBBus {
@@ -42,10 +67,10 @@ struct ProgramTests {
     }
 
     @Test func whatTheUserReads() {
-        #expect(Program.line(for: .device(.init(model: "DJI Goggles 3", firmware: "01.00.1400"))) == "DJI Goggles 3, firmware 01.00.1400")
-        #expect(Program.line(for: .device(.init(isConnected: false))) == "No goggles are connected.")
-        #expect(Program.line(for: .warning("hot")) == "WARNING: hot")
-        #expect(Program.line(for: .state(.deploying)) == nil)
+        #expect(Reporter.line(for: .device(.init(model: "DJI Goggles 3", firmware: "01.00.1400"))) == "DJI Goggles 3, firmware 01.00.1400")
+        #expect(Reporter.line(for: .device(.init(isConnected: false))) == "No goggles are connected.")
+        #expect(Reporter.line(for: .warning("hot")) == "WARNING: hot")
+        #expect(Reporter.line(for: .state(.deploying)) == nil)
     }
 
     @Test func filesAreFoundNextToTheProgramOrInTheCheckout() throws {

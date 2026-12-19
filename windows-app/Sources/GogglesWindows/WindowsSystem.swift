@@ -18,10 +18,17 @@ enum Console {
     private static let before = Locked<DWORD?>(nil)
     private static let ctrlC: UInt16 = 3
 
-    static func prepare() { _ = SetConsoleOutputCP(65001) }      // UTF-8
+    static func prepare() {
+        _ = SetConsoleOutputCP(65001)      // UTF-8
+        // adb's server outlives this program. It must not keep the pipes to the window open.
+        for name in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+            if let handle = GetStdHandle(name) { _ = SetHandleInformation(handle, DWORD(HANDLE_FLAG_INHERIT), 0) }
+        }
+    }
 
-    static func listen(stop: @escaping @Sendable () -> Void, close: @escaping @Sendable () -> Void) {
-        handlers.value = Handlers(stop: stop, close: close)
+    /// - Parameter stop: for Ctrl+C; nil when another program says when to stop.
+    static func listen(stop: (@Sendable () -> Void)?, close: @escaping @Sendable () -> Void) {
+        handlers.value = Handlers(stop: stop ?? {}, close: close)
         _ = SetConsoleCtrlHandler({ event in
             let handlers = Console.handlers.value
             switch event {
@@ -32,7 +39,7 @@ enum Console {
         }, true)
 
         var mode: DWORD = 0
-        guard let input = GetStdHandle(STD_INPUT_HANDLE), GetConsoleMode(input, &mode) else { return }
+        guard stop != nil, let input = GetStdHandle(STD_INPUT_HANDLE), GetConsoleMode(input, &mode) else { return }
         before.value = mode
         // No signal for Ctrl+C, no waiting for Enter, no echo.
         _ = SetConsoleMode(input, mode & ~0x0007)

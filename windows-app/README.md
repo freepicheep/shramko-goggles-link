@@ -1,19 +1,28 @@
 # The Windows program in Swift
 
 `goggles-link.exe` shows a Windows PC's screen in DJI Goggles 3, with head tracking and the checked stop, without Python and
-ffmpeg. A command-line program for now; the window comes later. The released Windows app is still the Python one.
+ffmpeg. `goggles-link-window.exe` is a window for it. The released Windows app is still the Python one.
 
-**Not live-verified:** nobody has run it with goggles yet.
+**Not live-verified:** nobody has run either with goggles yet, and they have not been built on Windows yet.
 
 ```powershell
 goggles-link detect                # which goggles are connected; changes nothing
 goggles-link run                   # Ctrl+C stops; wait until the goggles are back on their own screen
+goggles-link screens               # which number each screen has
 goggles-link run --output 1 --fps 50 --mbit 20 --pose-port 4242
 goggles-link uninstall             # take the receiver off the goggles
 ```
 
 It uses [swift-core](../swift-core/README.md) for everything on the goggles and
-[sgl-capture-win.exe](../windows-native/README.md) for the picture.
+[sgl-capture-win.exe](../windows-native/README.md) for the picture. Each `run` and `uninstall` is also written to
+`%LOCALAPPDATA%\ShramkoGogglesLink\logs\goggles-link-swift.log`.
+
+## The window
+
+`goggles-link-window.exe` starts the `goggles-link.exe` next to it, with `--events`: what happens comes back as JSON lines
+(`EventLine` in swift-core, the same words as the Mac app's), and the end of its stdin is the stop. So the goggles are also set back
+when the window crashes. What the window knows and does is in `Sources/WindowLogic`, its looks are in `ui/`, written with
+[SwiftCrossUI](https://github.com/moreSwift/swift-cross-ui). `ui/` is a package of its own, so `goggles-link` builds without it.
 
 ## What it needs
 
@@ -31,17 +40,22 @@ Swift 6 for Windows from [swift.org](https://www.swift.org/install/windows/), wi
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows-native\build.ps1
 cd windows-app; swift test; swift build -c release
+swift build --package-path ui -c release      # the window
 ```
 
-`swift test` also runs on a Mac, with a shell script in place of the capture helper.
+`swift test` also runs on a Mac, with shell scripts in place of the other programs. The window opens there too:
+`GL_ENGINE=<a stand-in for goggles-link> swift run --package-path ui`.
 
 ## Not here yet
 
 - DJI Assistant 2's own USB driver (libusb0), and the installation of WinUSB.
 - A picture that says why the stream is paused (goggles too hot, battery low): the picture stops without it, and the window says why.
+- In the window: other languages than English, the pages of the released app (reports, updates, community).
 - Dimming a picture that stands still, zoom, one window instead of the screen, 360° video, analog, Goggles 2 and Integra.
 
 ## Closing the window
 
-Ctrl+C is the checked stop. When the window is closed, or Windows shuts down, the program asks the watchdog on the goggles to do the
+Ctrl+C is the checked stop. When the console window is closed, or Windows shuts down, the program asks the watchdog on the goggles to do the
 stop; if that does not get through, the watchdog does it by itself after about 20 s.
+
+`goggles-link-window.exe` cannot be closed while a run is on: press Stop first.

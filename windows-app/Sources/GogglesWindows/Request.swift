@@ -1,18 +1,25 @@
-// Part of Shramko Goggles Link (AGPL-3.0-or-later).
+// The command line. Part of Shramko Goggles Link (AGPL-3.0-or-later).
+
+/// A screen, numbered as Windows' graphics system counts: the graphics card and its output.
+public struct ScreenID: Hashable, Codable, Sendable {
+    public var adapter, output: Int
+    public init(adapter: Int = 0, output: Int = 0) { (self.adapter, self.output) = (adapter, output) }
+}
 
 /// What the user typed.
-struct Request: Equatable {
-    enum Command: String { case run, uninstall, detect, help }
+public struct Request: Equatable, Sendable {
+    public enum Command: String, Sendable { case run, uninstall, detect, screens, help }
 
-    /// A screen, numbered as Windows' graphics system counts: the graphics card and its output.
-    struct Screen: Equatable { var adapter = 0, output = 0 }
+    /// For the program that starts this one: what happens comes as JSON lines (`EventLine`), and the end of stdin is the stop.
+    static let events = "--events"
 
-    struct Problem: Error, Equatable { let text: String }
+    public struct Problem: Error, Equatable { public let text: String }
 
     static let usage = """
         goggles-link run [options]     show this PC's screen in DJI Goggles 3; Ctrl+C stops
         goggles-link detect            say which goggles are connected; changes nothing
         goggles-link uninstall         take the receiver off the goggles
+        goggles-link screens           list this PC's screens and their numbers
 
           --output N       the screen on the graphics card (0)
           --adapter N      the graphics card the screen is on (0)
@@ -21,17 +28,31 @@ struct Request: Equatable {
           --pose-port N    UDP port of opentrack on this PC for the head pose, 0 = none (4242)
         """
 
-    var command = Command.help
-    var screen = Screen()
-    var fps = 100, megabits = 30.0
-    var posePort: UInt16 = 4242
+    public var command = Command.help
+    public var screen = ScreenID()
+    public var fps = 100, megabits = 30.0
+    public var posePort: UInt16 = 4242
+    public var sendsEvents = false
 
-    init(_ arguments: [String]) throws(Problem) {
+    public init() {}
+
+    /// What `init(_:)` reads as this request.
+    public var arguments: [String] {
+        let run = ["--output", "\(screen.output)", "--adapter", "\(screen.adapter)", "--fps", "\(fps)", "--mbit", "\(megabits)",
+                   "--pose-port", "\(posePort)"]
+        return [command.rawValue] + (command == .run ? run : []) + (sendsEvents ? [Self.events] : [])
+    }
+
+    public init(_ arguments: [String]) throws(Problem) {
         var rest = arguments[...]
         guard let word = rest.popFirst(), !["--help", "-h", "/?"].contains(word) else { return }
         guard let command = Command(rawValue: word) else { throw Problem(text: "unknown command: \(word)") }
         self.command = command
         while let name = rest.popFirst() {
+            if name == Self.events {
+                sendsEvents = true
+                continue
+            }
             guard command == .run else { throw Problem(text: "\(command.rawValue) takes no options") }
             func number(_ range: ClosedRange<Double>, whole: Bool = true) throws(Problem) -> Double {
                 let text = rest.popFirst() ?? ""

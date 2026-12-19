@@ -27,15 +27,15 @@ final class CaptureHelper: PictureSource {
     let capture = "screen"
     let encoder = "sgl-capture-win"
     private let program: URL
-    private let screen: Request.Screen
+    private let screen: ScreenID
     private let log: @Sendable (String) -> Void
     private let running = Locked<Running?>(nil)
 
-    init(program: URL, screen: Request.Screen, log: @escaping @Sendable (String) -> Void) {
+    init(program: URL, screen: ScreenID, log: @escaping @Sendable (String) -> Void) {
         (self.program, self.screen, self.log) = (program, screen, log)
     }
 
-    static func arguments(screen: Request.Screen, fps: Int, megabits: Double) -> [String] {
+    static func arguments(screen: ScreenID, fps: Int, megabits: Double) -> [String] {
         ["--adapter", "\(screen.adapter)", "--output", "\(screen.output)", "--fps", "\(fps)",
          "--bitrate", "\(Int((megabits * 1_000_000).rounded()))",
          // Key pictures on request, and one a minute: each one is a twitch in the goggles.

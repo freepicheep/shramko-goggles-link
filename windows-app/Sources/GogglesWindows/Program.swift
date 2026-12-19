@@ -21,51 +21,63 @@ public enum Program {
         Console.restore()
         exit(code)
         #else
-        say("goggles-link is the Windows program. On a Mac, use the app in mac-app.")
+        print("goggles-link is the Windows program. On a Mac, use the app in mac-app.")
         exit(Exit.problem)
         #endif
     }
 
-    private static let output = Locked(FileHandle.standardOutput)
-
-    static func say(_ text: String) {
-        output.with { try? $0.write(contentsOf: Data((text + "\n").utf8)) }
+    static func run<Bus: USBBus & Sendable>(_ arguments: [String], _ places: Places, on bus: Bus) -> Int32 {
+        let isRun = arguments.contains { ["run", "uninstall"].contains($0) }
+        let reporter = Reporter(sendsEvents: arguments.contains(Request.events),
+                                journal: isRun ? Reporter.journal(places.environment) : nil)
+        let code = run(arguments, places, bus, reporter)
+        reporter.exit(code)
+        return code
     }
 
-    static func run<Bus: USBBus & Sendable>(_ arguments: [String], _ places: Places, on bus: Bus) -> Int32 {
+    private static func run<Bus: USBBus & Sendable>(_ arguments: [String], _ places: Places, _ bus: Bus,
+                                                    _ reporter: Reporter) -> Int32 {
         do {
             let request = try Request(arguments)
-            if request.command == .help {
-                say(Request.usage)
-            } else {
-                try dispatch(request, places, bus)
+            switch request.command {
+            case .help: reporter.say(Request.usage)
+            case .screens: listScreens(reporter)
+            case .run, .uninstall, .detect: try dispatch(request, places, bus, reporter)
             }
             return Exit.ok
         } catch let problem as Request.Problem {
-            say("\(problem.text)\n\n\(Request.usage)")
+            reporter.problem(SessionProblem(.badOptions, problem.text))
+            reporter.say("\n\(Request.usage)")
             return Exit.badOptions
         } catch is Interrupted {
-            say("Stopped.")
+            reporter.log("Stopped.")
             return Exit.ok
         } catch let problem as SessionProblem {
-            say("\nProblem: \(problem.text)")
+            reporter.problem(problem)
             return problem.code == .secondCopy ? Exit.secondCopy : Exit.problem
         } catch USBError.noDriver(let text) {
-            say("\nProblem: \(text)\nThis version does not install the driver: start the Shramko Goggles Link app for Windows "
-                + "with these goggles once, it does.")
+            reporter.problem(SessionProblem(.noDriver, "\(text)\nThis version does not install the driver: start the Shramko Goggles "
+                                            + "Link app for Windows with these goggles once, it does."))
             return Exit.problem
         } catch {
-            say("\nProblem: \(error)")
+            reporter.problem(SessionProblem(.internal, "\(error)"))
             return Exit.problem
         }
     }
 
-    private static func dispatch<Bus: USBBus & Sendable>(_ request: Request, _ places: Places, _ bus: Bus) throws {
+    private static func listScreens(_ reporter: Reporter) {
+        let screens = ScreenInfo.all()
+        if screens.isEmpty { reporter.say("Windows names no screens.") }
+        for screen in screens { reporter.say("--adapter \(screen.id.adapter) --output \(screen.id.output)   \(screen.name)") }
+    }
+
+    private static func dispatch<Bus: USBBus & Sendable>(_ request: Request, _ places: Places, _ bus: Bus,
+                                                         _ reporter: Reporter) throws {
         let signal = StopSignal()
         let options = Session<Bus>.Options(environment: places.environment, home: FileManager.default.homeDirectoryForCurrentUser)
         if request.command == .detect {
             let none = ReceiverFiles(folder: URL(fileURLWithPath: "."))
-            return try Session(bus: bus, adb: NoADB(), files: none, signal: signal, options: options, emit: show).detect()
+            return try Session(bus: bus, adb: NoADB(), files: none, signal: signal, options: options, emit: reporter.report).detect()
         }
         #if os(Windows)
         guard let lock = InstanceLock() else { throw SessionProblem(.secondCopy, "Goggles Link is already running on this PC.") }
@@ -80,20 +92,19 @@ public enum Program {
                 + "(\(missing.tried.joined(separator: ", ")))") + ". Put adb.exe from Android's platform-tools on PATH, or its full "
                 + "path in SHRAMKO_ADB.")
         }
-        let session = Session(bus: bus, adb: adb, files: ReceiverFiles(folder: folder), signal: signal, options: options, emit: show)
-        #if os(Windows)
-        Console.listen(stop: {
-            if !signal.wasRequested { say("Stopping. The goggles go back to their own screen; this takes a few seconds...") }
+        let session = Session(bus: bus, adb: adb, files: ReceiverFiles(folder: folder), signal: signal, options: options,
+                              emit: reporter.report)
+        listen(to: request, stop: {
+            if !signal.wasRequested { reporter.say("Stopping. The goggles go back to their own screen; this takes a few seconds...") }
             signal.request()
         }, close: { session.closeQuickly(because: "the window was closed") })
-        #endif
         if request.command == .uninstall { return try session.uninstall() }
 
         guard let helper = places.helper else {
             throw SessionProblem(.encodeFailed, "\(Places.helperName) was not found next to this program. Build it with "
                                  + "windows-native\\build.ps1.")
         }
-        let source = CaptureHelper(program: helper, screen: request.screen, log: say)
+        let source = CaptureHelper(program: helper, screen: request.screen, log: reporter.log)
         if let why = source.probe() {
             throw SessionProblem(.encodeFailed, "This PC's screen cannot be captured (\(why)). Nothing was done to the goggles.")
         }
@@ -104,28 +115,21 @@ public enum Program {
         let opentrack = OpentrackSender(port: request.posePort)
         var stream = StreamOptions()
         (stream.fps, stream.megabits) = (request.fps, request.megabits)
-        say("Press Ctrl+C to stop.")
+        reporter.say("Press Ctrl+C to stop.")
         try session.stream(from: source, options: stream, pose: { opentrack?.send($0) })
     }
 
-    @Sendable static func show(_ event: SessionEvent) {
-        if let line = line(for: event) { say(line) }
-    }
-
-    static func line(for event: SessionEvent) -> String? {
-        switch event {
-        case .log(let text): return text
-        case .warning(let text): return "WARNING: \(text)"
-        case .device(let device):
-            guard device.isConnected else { return "No goggles are connected." }
-            if device.isInServiceMode == true { return "Goggles in service mode are connected." }
-            guard let model = device.model else { return "Goggles are connected, but they do not answer. Are they switched on?" }
-            return "\(model), firmware \(device.firmware ?? "unknown")"
-        case .picture(_, _, let fps, _): return "The goggles show the picture (up to \(fps) a second)."
-        case .state(.waitingForUSB): return "Waiting for the goggles. Connect them by USB and switch them on."
-        case .state(.done): return "Done. Switch the goggles off and on again."
-        case .state, .numbers: return nil       // what matters of these is in the log too
+    private static func listen(to request: Request, stop: @escaping @Sendable () -> Void, close: @escaping @Sendable () -> Void) {
+        if request.sendsEvents {
+            // Nothing is ever written to it. When it ends the window wants the stop, or is gone.
+            Thread.detachNewThread {
+                while case let data = FileHandle.standardInput.availableData, !data.isEmpty {}
+                stop()
+            }
         }
+        #if os(Windows)
+        Console.listen(stop: request.sendsEvents ? nil : stop, close: close)
+        #endif
     }
 }
 
