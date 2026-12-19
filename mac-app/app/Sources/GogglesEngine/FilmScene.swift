@@ -57,6 +57,7 @@ final class FilmScene: HeadScene, @unchecked Sendable {     // the player is thr
 
     /// The SDK of macOS 15 wants this on the main thread, which the engine leaves free.
     private static func add(_ output: AVPlayerItemVideoOutput, to item: AVPlayerItem) {
+        nonisolated(unsafe) let output = output     // nobody else has it yet, and this waits
         if Thread.isMainThread {
             MainActor.assumeIsolated { item.add(output) }
         } else {
