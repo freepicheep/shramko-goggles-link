@@ -166,6 +166,32 @@ struct WindowModelTests {
         for number in 0...RunState.mostLines { run.add("\(number)") }
         #expect(run.log.count == RunState.mostLines && run.log.first == "1")
     }
+
+    @Test func analogGateBlocksPCScreenAndConsentIsRequired() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        try Data(#"{"keep": true}"#.utf8).write(to: base.appendingPathComponent("panel-state.json"))
+
+        let analog = AnalogWindowModel.isolatedForTests(baseDirectory: base)
+        let (engine, screens) = (engine, screens)
+        let model = WindowModel(file: SettingsFile(place: place), findScreens: { screens.value }, analog: analog) { arguments, line, ended throws(EngineFailure) in
+            try engine.launch(.init(arguments: arguments, line: line, ended: ended))
+        }
+        model.acceptTerms()
+        #expect(analog.pcScreenGate == .keep)
+        #expect(analog.pcScreenGateMessage != nil)
+        #expect(!model.canStart)
+        model.startStream()
+        #expect(engine.runs.value.isEmpty)
+
+        analog.perform("install")
+        #expect(analog.pendingConsentAction == "install" && analog.pendingConsentTitle != nil)
+        analog.confirmPendingAction() // unchecked: stays pending
+        #expect(analog.pendingConsentAction == "install")
+        analog.dismissConsent()
+        #expect(analog.pendingConsentAction == nil && !analog.consentChecked)
+    }
 }
 
 #if !os(Windows)        // the stand-in for goggles-link is a shell script

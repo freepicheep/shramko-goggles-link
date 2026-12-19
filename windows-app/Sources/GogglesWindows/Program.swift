@@ -1,6 +1,7 @@
 // The program `goggles-link`: one run with the goggles, told in plain lines.
 // Part of Shramko Goggles Link (AGPL-3.0-or-later).
 import Foundation
+import GogglesAnalog
 import GogglesDeploy
 import GogglesProtocol
 import GogglesSession
@@ -30,7 +31,7 @@ public enum Program {
     }
 
     static func run<Bus: USBBus & Sendable>(_ arguments: [String], _ places: Places, on bus: Bus) -> Int32 {
-        let isRun = arguments.contains { ["run", "uninstall", "restore-usb"].contains($0) }
+        let isRun = arguments.contains { ["run", "uninstall", "restore-usb", "analog"].contains($0) }
         let reporter = Reporter(sendsEvents: arguments.contains(Request.events),
                                 journal: isRun ? Reporter.journal(places.environment) : nil)
         let code = run(arguments, places, bus, reporter)
@@ -45,6 +46,14 @@ public enum Program {
             switch request.command {
             case .help: reporter.say(Request.usage)
             case .screens: listScreens(reporter)
+            case .analog:
+                try AnalogCommand.run(
+                    action: request.analogAction ?? .status,
+                    acceptRisk: request.acceptRisk,
+                    places: places,
+                    bus: bus,
+                    reporter: reporter
+                )
             case .run, .uninstall, .detect, .restoreUSB: try dispatch(request, places, bus, reporter)
             }
             return Exit.ok
@@ -96,6 +105,10 @@ public enum Program {
                 throw SessionProblem(.assistantOpen, text)
             }
             return try bus.restoreDriver(log: reporter.log)
+        }
+        if request.command == .run,
+           let gate = PanelFacts.standalonePCScreenGate(environment: places.environment, bus: options.gogglesName) {
+            throw SessionProblem(.tinkerglass, AnalogCommand.gateMessage(for: gate))
         }
         guard let folder = places.receiver else {
             throw SessionProblem(.deployFailed, "The receiver's files (goggles-mods\\dist) were not found next to this program.")

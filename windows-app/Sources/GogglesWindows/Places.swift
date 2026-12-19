@@ -3,14 +3,14 @@ import Foundation
 
 /// Where the files are that this program needs: named by the environment, next to the program, or in the checkout it was
 /// built in. Never in the folder the user happens to be in.
-struct Places {
+public struct Places: Sendable {
     static let helperName = "sgl-capture-win.exe"
 
-    let environment: [String: String]
+    public let environment: [String: String]
     /// The folder of the program, then each one above it.
     private let folders: [URL]
 
-    init(environment: [String: String], program: URL) {
+    public init(environment: [String: String], program: URL) {
         self.environment = environment
         var folders = [program.deletingLastPathComponent()]
         for _ in 0..<8 { folders.append(folders[folders.count - 1].deletingLastPathComponent()) }
@@ -27,11 +27,19 @@ struct Places {
     }
 
     /// adb programs to try, best first.
-    var adb: [String] {
-        let onPath = (environment.first { $0.key.uppercased() == "PATH" }?.value ?? "").split(separator: ";")
-            .map { URL(fileURLWithPath: String($0)).appendingPathComponent("adb.exe") }
-        return [named("SHRAMKO_ADB")].compactMap { $0 }
-            + ([folders[0].appendingPathComponent("adb.exe")] + onPath).filter(isFile).map(\.path)
+    public var adb: [String] {
+        #if os(Windows)
+        let sep: Character = ";"
+        let exe = "adb.exe"
+        let local = [folders[0].appendingPathComponent("adb.exe")]
+        #else
+        let sep: Character = ":"
+        let exe = "adb"
+        let local = [folders[0].appendingPathComponent("adb"), folders[0].appendingPathComponent("adb.exe")]
+        #endif
+        let onPath = (environment.first { $0.key.uppercased() == "PATH" }?.value ?? "").split(separator: sep)
+            .map { URL(fileURLWithPath: String($0)).appendingPathComponent(exe) }
+        return [named("SHRAMKO_ADB")].compactMap { $0 } + (local + onPath).filter(isFile).map(\.path)
     }
 
     var helper: URL? {
@@ -45,5 +53,19 @@ struct Places {
         ([named("GL_UPSTREAM").map { URL(fileURLWithPath: $0) }].compactMap { $0 } + folders)
             .map { $0.appendingPathComponent("goggles-mods/dist") }
             .first { isFile($0.appendingPathComponent("SHA256SUMS.txt")) }
+    }
+
+    /// Bundled signed Analog FPV channel file shipped with the program or in `gui/` of the checkout.
+    public var builtinAnalogChannel: URL? {
+        func hasSignedPair(_ url: URL) -> Bool {
+            isFile(url) && isFile(URL(fileURLWithPath: url.path + ".sig"))
+        }
+        if let chosen = named("SHRAMKO_ANALOG_CHANNEL") {
+            let url = URL(fileURLWithPath: chosen)
+            if hasSignedPair(url) { return url }
+        }
+        let candidates = [folders[0].appendingPathComponent("analog_channel_builtin.json")]
+            + folders.map { $0.appendingPathComponent("gui/analog_channel_builtin.json") }
+        return candidates.first(where: hasSignedPair)
     }
 }

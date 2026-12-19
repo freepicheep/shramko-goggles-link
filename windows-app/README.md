@@ -12,6 +12,7 @@ goggles-link screens               # which number each screen has
 goggles-link run --output 1 --fps 50 --mbit 20 --pose-port 4242
 goggles-link uninstall             # take the receiver off the goggles
 goggles-link restore-usb           # give the goggles' USB link back to DJI Assistant 2, when it does not see them
+goggles-link analog status         # Analog FPV gate and signed channel actions (alpha)
 ```
 
 It uses [swift-core](../swift-core/README.md) for everything on the goggles and
@@ -52,7 +53,7 @@ swift build --package-path ui -c release      # the window
 ## Not here yet
 
 - In the window: other languages than English, the pages of the released app (reports, updates, community).
-- Dimming a picture that stands still, zoom, one window instead of the screen, 360° video, analog, Goggles 2 and Integra.
+- Dimming a picture that stands still, zoom, one window instead of the screen, 360° video, Goggles 2 and Integra.
 
 ## Closing the window
 

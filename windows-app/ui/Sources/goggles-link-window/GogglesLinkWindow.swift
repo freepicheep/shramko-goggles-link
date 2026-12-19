@@ -9,10 +9,11 @@ struct GogglesLinkWindow: App {
 
     var body: some Scene {
         // Read here, not only in the view: whether a window may be closed is set when the scene changes, not when a view does.
-        WindowGroup(model.run.isRunning ? "Goggles Link (running)" : "Goggles Link") {
+        let busy = model.run.isRunning || model.analog.isBusy
+        WindowGroup(busy ? "Goggles Link (running)" : "Goggles Link") {
             MainView(model: model)
         }
-        .defaultSize(width: Look.width, height: 640)
+        .defaultSize(width: Look.width, height: 680)
     }
 }
 
@@ -46,8 +47,12 @@ struct MainView: View {
                             NumberCard(name: "Latency", value: numbers.latencyP50, unit: "ms")
                         }
                     }
-                    SettingsView(model: model).disabled(model.run.isRunning)
+                    SettingsView(model: model).disabled(model.run.isRunning || model.analog.isBusy)
                     RunButtons(model: model)
+                    if let gate = model.analog.pcScreenGateMessage {
+                        Text(gate).font(.caption).foregroundColor(.orange).wrapping()
+                    }
+                    AnalogSection(model: model)
                     LogView(lines: model.run.log)
                 } else {
                     TermsView(accept: model.acceptTerms)
@@ -58,7 +63,7 @@ struct MainView: View {
         }
         .frame(minWidth: 420, minHeight: 360)
         // The goggles are set back first: Stop, then close. If Windows ends the program all the same, the run still stops.
-        .windowDismissBehavior(model.run.isRunning ? .disabled : .enabled)
+        .windowDismissBehavior((model.run.isRunning || model.analog.isBusy) ? .disabled : .enabled)
     }
 }
 
@@ -182,6 +187,87 @@ private struct RunButtons: View {
         .alert("Remove the receiver? The goggles must be connected and switched on.", isPresented: $asksToUninstall) {
             Button("Remove", action: model.uninstall)
             Button("Cancel") {}
+        }
+    }
+}
+
+private struct AnalogSection: View {
+    let model: WindowModel
+    @Environment(\.openURL) private var openURL
+    @State private var isOpen = false
+
+    var body: some View {
+        let analog = model.analog
+        VStack(alignment: .leading, spacing: 8) {
+            Button(isOpen ? "Hide Analog FPV (alpha)" : "Analog FPV (alpha)") {
+                isOpen.toggle()
+                if isOpen {
+                    analog.openExternalURL = { openURL($0) }
+                    analog.open()
+                }
+            }
+            .buttonStyle(.borderless)
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        if analog.isBusy {
+                            ProgressView()
+                        }
+                        Text(analog.title).font(.title3).emphasized()
+                    }
+                    Text(analog.detail).wrapping()
+                    Text(AnalogWindowModel.alphaNotice).font(.caption).foregroundColor(Look.quiet).wrapping()
+
+                    if let signed = analog.signedSummary {
+                        Text(signed).font(.caption).foregroundColor(Look.quiet).wrapping()
+                    }
+                    if let note = analog.errorNote {
+                        Text(note).font(.caption).foregroundColor(.orange).wrapping()
+                    }
+
+                    if let consentTitle = analog.pendingConsentTitle {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(consentTitle).emphasized()
+                            Toggle(AnalogWindowModel.consentSummary, isOn: Binding(
+                                get: { analog.consentChecked },
+                                set: { analog.consentChecked = $0 }
+                            ))
+                            .toggleStyle(.checkbox)
+                            HStack(spacing: 8) {
+                                Button("Continue") { analog.confirmPendingAction() }
+                                    .disabled(!analog.consentChecked || analog.isBusy)
+                                Button("Cancel") { analog.dismissConsent() }
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 8) {
+                            if let primary = analog.primaryAction {
+                                Button(primary.title) {
+                                    analog.openExternalURL = { openURL($0) }
+                                    analog.perform(primary.id, onStopPCScreen: model.stop)
+                                }
+                                .disabled(analog.isBusy)
+                            }
+                            ForEach(analog.secondaryActions) { action in
+                                Button(action.title) {
+                                    analog.openExternalURL = { openURL($0) }
+                                    analog.perform(action.id, onStopPCScreen: model.stop)
+                                }
+                                .disabled(analog.isBusy)
+                            }
+                            if analog.canCancel {
+                                Button("Cancel") { analog.cancel() }
+                            }
+                        }
+                    }
+
+                    Button("More on GitHub") { openURL(AnalogWindowModel.projectURL) }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                }
+                .card()
+            }
         }
     }
 }

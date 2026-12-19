@@ -14,6 +14,7 @@ let package = Package(
         ]),
         .target(name: "GogglesWindows", dependencies: [
             "CWindowsScreens",
+            .product(name: "GogglesAnalog", package: "swift-core"),
             .product(name: "GogglesProtocol", package: "swift-core"),
             .product(name: "GogglesUSB", package: "swift-core"),
             .product(name: "GogglesDeploy", package: "swift-core"),
@@ -23,14 +24,21 @@ let package = Package(
         // What the window in ui/ knows and does, without its looks. It runs goggles-link as a program of its own.
         .target(name: "WindowLogic", dependencies: [
             "GogglesWindows",
+            .product(name: "GogglesAnalog", package: "swift-core"),
+            .product(name: "GogglesDeploy", package: "swift-core"),
             .product(name: "GogglesProtocol", package: "swift-core"),
             .product(name: "GogglesSession", package: "swift-core"),
             .product(name: "GogglesStream", package: "swift-core"),
+            .product(name: "GogglesUSB", package: "swift-core"),
         ]),
         .executableTarget(name: "goggles-link", dependencies: ["GogglesWindows"]),
-        .testTarget(name: "GogglesWindowsTests", dependencies: ["GogglesWindows"], exclude: ["Golden"]),
+        .testTarget(name: "GogglesWindowsTests", dependencies: [
+            "GogglesWindows",
+            .product(name: "GogglesAnalog", package: "swift-core"),
+        ], exclude: ["Golden"]),
         .testTarget(name: "WindowLogicTests", dependencies: [
             "WindowLogic", "GogglesWindows",
+            .product(name: "GogglesAnalog", package: "swift-core"),
             .product(name: "GogglesProtocol", package: "swift-core"),
             .product(name: "GogglesSession", package: "swift-core"),
             .product(name: "GogglesStream", package: "swift-core"),

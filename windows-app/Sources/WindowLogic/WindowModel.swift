@@ -16,12 +16,14 @@ public final class WindowModel {
 
     public private(set) var run = RunState()
     public private(set) var screens: [ScreenInfo]
+    public let analog: AnalogWindowModel
     public var settings: Settings { didSet { if settings != oldValue { file.write(settings) } } }
 
     private let file: SettingsFile
     private let findScreens: @Sendable () -> [ScreenInfo]
     private let launch: Launch
     private var engine: (any Engine)?
+    private let streamBusyFlag: Locked<Bool>
     /// What came from the run and is not shown yet, in its order.
     private let inbox = Locked<[Message]>([])
 
@@ -36,13 +38,21 @@ public final class WindowModel {
         #endif
         let program = environment["GL_ENGINE"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
             ?? here.deletingLastPathComponent().appendingPathComponent(name)
-        self.init(file: .standard(environment), findScreens: ScreenInfo.all) { arguments, line, ended throws(EngineFailure) in
+        let busyFlag = Locked(false)
+        let analog = AnalogWindowModel(environment: environment, program: here, sessionBusy: { busyFlag.value })
+        self.init(file: .standard(environment), findScreens: ScreenInfo.all, analog: analog, busyFlag: busyFlag) { arguments, line, ended throws(EngineFailure) in
             try EngineProcess(program: program, arguments: arguments, line: line, ended: ended)
         }
     }
 
-    init(file: SettingsFile, findScreens: @escaping @Sendable () -> [ScreenInfo], launch: @escaping Launch) {
-        (self.file, self.findScreens, self.launch) = (file, findScreens, launch)
+    init(
+        file: SettingsFile,
+        findScreens: @escaping @Sendable () -> [ScreenInfo],
+        analog: AnalogWindowModel = .isolatedForTests(),
+        busyFlag: Locked<Bool> = Locked(false),
+        launch: @escaping Launch
+    ) {
+        (self.file, self.findScreens, self.analog, self.streamBusyFlag, self.launch) = (file, findScreens, analog, busyFlag, launch)
         settings = file.read()
         screens = findScreens()
     }
@@ -57,7 +67,7 @@ public final class WindowModel {
     }
 
     /// The program of the last run may still be there for a moment after its last word.
-    public var canStart: Bool { hasAcceptedTerms && engine == nil && !run.isRunning }
+    public var canStart: Bool { hasAcceptedTerms && engine == nil && !run.isRunning && !analog.blocksPCScreen }
 
     // MARK: - Actions
 
@@ -88,11 +98,13 @@ public final class WindowModel {
     private func start(_ kind: RunState.Kind, _ request: Request) {
         guard canStart else { return }
         run = .started(kind)
+        streamBusyFlag.value = true
         var request = request
         request.sendsEvents = true
         do {
             engine = try launch(request.arguments, { [weak self] in self?.post(.line($0)) }, { [weak self] in self?.post(.ended($0)) })
         } catch {
+            streamBusyFlag.value = false
             run.take(.problem(SessionProblem(.internal, "goggles-link was not started: \(error.text)")))
             run.end(1)
         }
@@ -119,6 +131,7 @@ public final class WindowModel {
             case .ended(let code):
                 new.end(code)
                 engine = nil
+                streamBusyFlag.value = false
             }
         }
         if new != run { run = new }

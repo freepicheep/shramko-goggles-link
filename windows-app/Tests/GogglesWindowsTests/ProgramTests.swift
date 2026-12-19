@@ -101,12 +101,15 @@ struct ProgramTests {
         }
         let program = root.appendingPathComponent("windows-app/.build/release/goggles-link.exe")
         let nothing = Places(environment: [:], program: program)
-        #expect(nothing.adb.isEmpty && nothing.helper == nil && nothing.receiver == nil)
+        #expect(nothing.adb.isEmpty && nothing.helper == nil && nothing.receiver == nil && nothing.builtinAnalogChannel == nil)
 
         try make("windows-native/sgl-capture-win.exe")
         try make("goggles-mods/dist/SHA256SUMS.txt")
+        try make("gui/analog_channel_builtin.json")
+        try make("gui/analog_channel_builtin.json.sig")
         #expect(nothing.helper?.path.hasSuffix("windows-native/sgl-capture-win.exe") == true)
         #expect(nothing.receiver?.path.hasSuffix("goggles-mods/dist") == true)
+        #expect(nothing.builtinAnalogChannel?.path.hasSuffix("gui/analog_channel_builtin.json") == true)
 
         try make("windows-app/.build/release/sgl-capture-win.exe")
         try make("windows-app/.build/release/adb.exe")
@@ -114,5 +117,34 @@ struct ProgramTests {
         #expect(nothing.adb.count == 1)
         let chosen = Places(environment: ["SHRAMKO_ADB": "my-adb", "SHRAMKO_NATIVE_HELPER": "/my/helper"], program: program)
         #expect(chosen.adb.first == "my-adb" && chosen.adb.count == 2 && chosen.helper?.lastPathComponent == "helper")
+    }
+
+    @Test func analogCommandOptionsAndGate() throws {
+        let status = try Request(["analog", "status"])
+        #expect(status.command == .analog && status.analogAction == .status && !status.acceptRisk)
+        #expect(try Request(status.arguments) == status)
+
+        let install = try Request(["analog", "install", "--accept-risk", "--events"])
+        #expect(install.command == .analog && install.analogAction == .install && install.acceptRisk && install.sendsEvents)
+        #expect(try Request(install.arguments) == install)
+
+        #expect(throws: Request.Problem.self) { try Request(["analog"]) }
+        #expect(throws: Request.Problem.self) { try Request(["analog", "bogus"]) }
+        #expect(throws: Request.Problem.self) { try Request(["analog", "status", "--fps", "50"]) }
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let places = Places(environment: ["LOCALAPPDATA": root.path], program: URL(fileURLWithPath: "/x/y"))
+
+        // Risk-bearing analog command without --accept-risk exits 2 (bad options).
+        #expect(Program.run(["analog", "install"], places, on: NoBus()) == 2)
+        // Status on clean base exits 0.
+        #expect(Program.run(["analog", "status"], places, on: NoBus()) == 0)
+
+        // Persisted Analog Keep fact blocks `goggles-link run` immediately before touching USB/adb.
+        let analogDir = root.appendingPathComponent("ShramkoGogglesLink/analog")
+        try FileManager.default.createDirectory(at: analogDir, withIntermediateDirectories: true)
+        try Data(#"{"keep": true}"#.utf8).write(to: analogDir.appendingPathComponent("panel-state.json"))
+        #expect(Program.run(["run"], places, on: NoBus()) == 1)
     }
 }
