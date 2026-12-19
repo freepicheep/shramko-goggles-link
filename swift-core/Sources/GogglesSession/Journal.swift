@@ -36,7 +36,7 @@ public final class Journal: Sendable {
     deinit { file.with { if let stream = $0.stream { fclose(stream) } } }
 
     public func write(_ line: some Collection<UInt8>) {
-        let bytes = Array(Self.stamp(Date()).utf8) + line + [UInt8(ascii: "\n")]
+        let bytes = [UInt8](Self.stamp(Date()).utf8) + [UInt8](line) + [UInt8(ascii: "\n")]
         file.with { file in
             guard let stream = file.stream else { return }
             if fwrite(bytes, 1, bytes.count, stream) != bytes.count || fflush(stream) != 0 {

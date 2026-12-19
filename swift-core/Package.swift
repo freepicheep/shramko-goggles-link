@@ -44,22 +44,23 @@ let package = Package(
         .target(name: "GogglesSession", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream"]),
         // Where the head looks, and what it sees there: 360° films and a screen fixed in space.
         .target(name: "GogglesView", dependencies: ["GogglesProtocol"]),
+        // The tests read Golden/ where it lies: as resources, the folders broke the build on Windows (Swift 6.4).
         // Simulated goggles for several test targets.
         .target(name: "TestSupport", dependencies: ["GogglesProtocol", "GogglesDeploy", "GogglesStream"],
                 path: "Tests/TestSupport"),
-        .testTarget(name: "GogglesProtocolTests", dependencies: ["GogglesProtocol"], resources: [.copy("Golden")]),
+        .testTarget(name: "GogglesProtocolTests", dependencies: ["GogglesProtocol"], exclude: ["Golden"]),
         // DJI's USB driver as a test plays it.
         .target(name: "CFakeLibUSB0", dependencies: ["CWindowsUSB"], path: "Tests/CFakeLibUSB0"),
         .testTarget(name: "GogglesUSBTests", dependencies: ["GogglesUSB", "GogglesProtocol", "CFakeLibUSB0", "CWindowsUSB"],
-                    resources: [.copy("Golden")]),
+                    exclude: ["Golden"]),
         .testTarget(name: "GogglesDeployTests", dependencies: ["GogglesDeploy", "GogglesProtocol", "TestSupport"],
                     exclude: ["Golden"]),
         .testTarget(name: "GogglesStreamTests", dependencies: ["GogglesStream", "GogglesProtocol", "TestSupport"],
-                    resources: [.copy("Golden")]),
+                    exclude: ["Golden"]),
         .testTarget(name: "GogglesSessionTests",
                     dependencies: ["GogglesSession", "GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream",
                                    "TestSupport"]),
-        .testTarget(name: "GogglesViewTests", dependencies: ["GogglesView", "GogglesProtocol"], resources: [.copy("Golden")]),
+        .testTarget(name: "GogglesViewTests", dependencies: ["GogglesView", "GogglesProtocol"], exclude: ["Golden"]),
     ],
     swiftLanguageModes: [.v6]
 )

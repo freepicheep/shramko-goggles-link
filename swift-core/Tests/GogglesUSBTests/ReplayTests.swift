@@ -87,7 +87,7 @@ private let interfaces = [USBInterface(number: 4, class: 0xFF, subclass: 0xFF, p
 @Suite("The USB traffic is the Python's, packet for packet")
 struct USBReplayTests {
     static let recordings: [String: Tape.Recording] = {
-        let url = Bundle.module.url(forResource: "usb", withExtension: "json", subdirectory: "Golden")!
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Golden/usb.json")
         return try! JSONDecoder().decode([String: Tape.Recording].self, from: Data(contentsOf: url))
     }()
 

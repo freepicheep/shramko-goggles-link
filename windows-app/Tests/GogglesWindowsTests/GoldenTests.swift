@@ -6,7 +6,7 @@ import Testing
 @Suite("The capture helper is started and read as the Python does it")
 struct GoldenTests {
     private nonisolated(unsafe) static let all: [String: Any] = {
-        let file = Bundle.module.url(forResource: "Golden/helper", withExtension: "json")!
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Golden/helper.json")
         return try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
     }()
 

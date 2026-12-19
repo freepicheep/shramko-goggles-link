@@ -6,7 +6,7 @@ import Testing
 @Suite("The stream's rules decide as the Python's do")
 struct GoldenStreamTests {
     private nonisolated(unsafe) static let all: [String: Any] = {
-        let file = Bundle.module.url(forResource: "Golden/stream", withExtension: "json")!
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Golden/stream.json")
         return try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
     }()
 

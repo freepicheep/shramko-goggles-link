@@ -28,7 +28,7 @@ let package = Package(
             .product(name: "GogglesStream", package: "swift-core"),
         ]),
         .executableTarget(name: "goggles-link", dependencies: ["GogglesWindows"]),
-        .testTarget(name: "GogglesWindowsTests", dependencies: ["GogglesWindows"], resources: [.copy("Golden")]),
+        .testTarget(name: "GogglesWindowsTests", dependencies: ["GogglesWindows"], exclude: ["Golden"]),
         .testTarget(name: "WindowLogicTests", dependencies: [
             "WindowLogic", "GogglesWindows",
             .product(name: "GogglesProtocol", package: "swift-core"),
