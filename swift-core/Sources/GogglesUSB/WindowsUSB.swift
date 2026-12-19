@@ -1,4 +1,4 @@
-// The goggles on a Windows PC's USB, through Windows' own WinUSB driver.
+// The goggles on a Windows PC's USB, through Windows' own WinUSB driver or the one of DJI Assistant 2.
 // Ported from orchestrator/winpnp.py and WinUsbLink in orchestrator/goggles_usb.py.
 // Part of Shramko Goggles Link (AGPL-3.0-or-later).
 #if os(Windows)
@@ -7,7 +7,10 @@ import GogglesProtocol
 
 /// DJI's goggles on this PC's USB. Listing them opens nothing and sends nothing to the goggles' software.
 public struct WindowsUSB: USBBus, Sendable {
-    public init() {}
+    /// The program that Windows starts with administrator rights to set up a driver: this one, which knows `DriverStep`.
+    let program: String
+
+    public init(program: String = "") { self.program = program }
 
     public func devices() throws(USBError) -> [USBDeviceDescription] {
         WindowsDevice.all(in: Self.nodes()).map(\.description)
@@ -16,6 +19,22 @@ public struct WindowsUSB: USBBus, Sendable {
     public func link(to device: USBDeviceDescription, interface: Int,
                      endpoints: Duml.Endpoints) throws(USBError) -> WindowsBulkLink {
         WindowsBulkLink(device: device, interface: interface, endpoints: endpoints)
+    }
+
+    public func checkForAssistant() throws(USBError) {
+        var numbers = [UInt32](repeating: 0, count: 4096)
+        func look() -> [String]? { Self.list(length: 1 << 18) { sgl_programs($0, $1, &numbers, UInt32(numbers.count)) } }
+        var programs = look()
+        if programs == nil {
+            sgl_wait(200)
+            programs = look()
+        }
+        try DJIAssistant.check(programs) { i in Self.texts(length: 4096) { sgl_program_path(numbers[i], $0, $1) }.first }
+    }
+
+    /// The same device at the same place: what is plugged in there by now may be another one.
+    static func find(_ device: USBDeviceDescription, in nodes: [WindowsNode]) -> WindowsDevice? {
+        WindowsDevice.all(in: nodes).first { $0.location == device.location && $0.head.busName == device.productName }
     }
 
     static func nodes() -> [WindowsNode] {
@@ -36,12 +55,17 @@ public struct WindowsUSB: USBBus, Sendable {
         texts(length: 4096) { sgl_node_path(wide(node.id), $0, $1) }.first.map(wide)
     }
 
-    private static func wide(_ text: String) -> [UInt16] { Array(text.utf16) + [0] }
+    static func wide(_ text: String) -> [UInt16] { Array(text.utf16) + [0] }
 
     private static func texts(length: Int, _ fill: (UnsafeMutablePointer<UInt16>, UInt32) -> Bool) -> [String] {
+        list(length: length, fill) ?? []
+    }
+
+    /// nil when Windows did not say.
+    private static func list(length: Int, _ fill: (UnsafeMutablePointer<UInt16>, UInt32) -> Bool) -> [String]? {
         var buffer = [UInt16](repeating: 0, count: length)
         let isFilled = buffer.withUnsafeMutableBufferPointer { fill($0.baseAddress!, UInt32(length)) }
-        guard isFilled else { return [] }
+        guard isFilled else { return nil }
         return buffer.split(separator: 0, omittingEmptySubsequences: false).prefix { !$0.isEmpty }
             .map { String(decoding: $0, as: UTF16.self) }
     }
@@ -53,10 +77,12 @@ public final class WindowsBulkLink: BulkLink {
         static let accessDenied: UInt32 = 5, sharingViolation: UInt32 = 32, timeout: UInt32 = 121
     }
 
+    private enum Held { case winUSB(OpaquePointer), libUSB0(LibUSB0Handle) }
+
     public let endpoints: Duml.Endpoints
     public let interface: Int
     private let device: USBDeviceDescription
-    private var held: OpaquePointer?
+    private var held: Held?
     private var buffer = [UInt8](repeating: 0, count: 65536)
 
     init(device: USBDeviceDescription, interface: Int, endpoints: Duml.Endpoints) {
@@ -65,48 +91,83 @@ public final class WindowsBulkLink: BulkLink {
 
     deinit { close() }
 
+    public var isProven: Bool { if case .libUSB0(let handle) = held { handle.isProven } else { true } }
+
     public func open() throws(USBError) {
         guard held == nil else { return }
-        // The same device at the same place: what is plugged in there by now may be another one.
-        let found = WindowsDevice.all(in: WindowsUSB.nodes()).first {
-            $0.location == device.location && $0.head.busName == device.productName
-        }
-        guard let found else { throw .gone("the goggles left the bus") }
+        let nodes = WindowsUSB.nodes()
+        guard let found = WindowsUSB.find(device, in: nodes) else { throw .gone("the goggles left the bus") }
         guard let node = found.interface(interface) else { throw .unusable("Windows does not offer interface \(interface)") }
         if let problem = WindowsDevice.driverProblem(of: node) { throw .noDriver(problem) }
+        if node.hasAssistantDriver {
+            held = .libUSB0(try openLibUSB0(service: node.service, isOnly: WindowsDevice.all(in: nodes).count == 1))
+            return
+        }
         guard let path = WindowsUSB.path(of: node) else {
             throw .noDriver("Windows' USB driver is on the goggles' link, but it offers no way to open it. Nothing was sent to the "
                             + "goggles.")
         }
-        let code = sgl_link_open(path, endpoints.out, endpoints.in, &held)
+        var link: OpaquePointer?
+        let code = sgl_link_open(path, endpoints.out, endpoints.in, &link)
         switch code {
-        case 0: break
+        case 0: held = link.map(Held.winUSB)
         case Code.accessDenied, Code.sharingViolation:
             throw .busy("another program holds the USB interface (Windows error \(code))")
         default: throw .unusable("Windows error \(code)")
         }
     }
 
+    /// The library has the name of the driver. Another one of the family may do as well.
+    private func openLibUSB0(service: String, isOnly: Bool) throws(USBError) -> LibUSB0Handle {
+        var names = [service.lowercased()], why: [String] = []
+        for name in ["libusb0_device", "libusb0_dji", "libusb0"] where name != names[0] { names.append(name) }
+        for name in names {
+            var library = sgl_libusb0()
+            guard sgl_libusb0_load(WindowsUSB.wide(name + ".dll"), &library) else { continue }
+            do {
+                if let handle = try LibUSB0(library: library).open(endpoints, of: device.productName, isOnly: isOnly) { return handle }
+                why.append("\(name).dll does not list them")
+            } catch .unusable(let text) {
+                why.append("\(name).dll: \(text)")
+            }
+        }
+        throw .noDriver("The goggles' USB link has the driver of DJI Assistant 2 (\(service)), but its library does not reach them ("
+                        + (why.isEmpty ? "it is not in Windows' folder" : why.joined(separator: "; ")) + "). Nothing was sent to the goggles.")
+    }
+
     public func close() {
-        if let held { sgl_link_close(held) }
+        switch held {
+        case .winUSB(let link): sgl_link_close(link)
+        case .libUSB0(let handle): handle.close()
+        case nil: break
+        }
         held = nil
     }
 
     public func write(_ packet: [UInt8], timeoutMilliseconds: Int) throws(USBError) {
-        guard let held else { throw .unusable("not open") }
-        switch sgl_link_write(held, packet, UInt32(packet.count), UInt32(timeoutMilliseconds)) {
-        case 0: break
-        case Code.timeout: throw .writeTimedOut
-        case let code: throw .gone("Windows error \(code)")
+        switch held {
+        case nil: throw .unusable("not open")
+        case .libUSB0(let handle): try handle.write(packet, to: endpoints.out, timeoutMilliseconds: timeoutMilliseconds)
+        case .winUSB(let link):
+            switch sgl_link_write(link, packet, UInt32(packet.count), UInt32(timeoutMilliseconds)) {
+            case 0: break
+            case Code.timeout: throw .writeTimedOut
+            case let code: throw .gone("Windows error \(code)")
+            }
         }
     }
 
     public func read(timeoutMilliseconds: Int) throws(USBError) -> [UInt8] {
-        guard let held else { throw .unusable("not open") }
-        var count = UInt32(buffer.count)
-        switch sgl_link_read(held, &buffer, &count, UInt32(timeoutMilliseconds)) {
-        case 0, Code.timeout: return Array(buffer.prefix(Int(count)))
-        case let code: throw .gone("Windows error \(code)")
+        switch held {
+        case nil: throw .unusable("not open")
+        case .libUSB0(let handle):
+            return try handle.read(&buffer, from: endpoints.in, timeoutMilliseconds: timeoutMilliseconds)
+        case .winUSB(let link):
+            var count = UInt32(buffer.count)
+            switch sgl_link_read(link, &buffer, &count, UInt32(timeoutMilliseconds)) {
+            case 0, Code.timeout: return Array(buffer.prefix(Int(count)))
+            case let code: throw .gone("Windows error \(code)")
+            }
         }
     }
 }

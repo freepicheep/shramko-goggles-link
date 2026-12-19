@@ -137,6 +137,14 @@ public enum Guidance {
                         advice: String(localized: """
                             Quit DJI Assistant 2, or restart the Mac, and start again.
                             """))
+        case "assistant_open":
+            return Help(title: String(localized: "DJI Assistant 2 is open"),
+                        advice: String(localized: """
+                            If it is updating firmware, let that finish first. Then quit it and start again.
+                            """))
+        case "no_driver":
+            return Help(title: String(localized: "The USB driver is missing"),
+                        advice: String(localized: "The log says what to do."))
         case "goggles_silent":
             return Help(title: String(localized: "The goggles do not answer"),
                         advice: String(localized: """

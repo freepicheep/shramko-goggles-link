@@ -7,13 +7,13 @@ Python in `orchestrator/` and `eyepiece-pc/`, and its rules are the ones that co
 | Library | What it does | Ported from |
 |---|---|---|
 | `GogglesProtocol` | DUML packets, the receiver's protocol, models, clock and Stop | `goggles_usb.py`, `device_profiles.py`, `eyepiece_pc.py` |
-| `GogglesUSB` | chooses the goggles, asks who they are, switches service mode on | `goggles_usb.py` |
+| `GogglesUSB` | chooses the goggles, asks who they are, switches service mode on; Windows' drivers | `goggles_usb.py`, `winpnp.py` |
 | `GogglesDeploy` | adb, the receiver's installation, its safety checks and the checked stop | `deploy_goggles3.py`, `tg_coexist.py` |
 | `GogglesStream` | keeps the picture going: late pictures, heat, still pictures, lost connections | `eyepiece_pc.py` |
 | `GogglesSession` | one whole run, reported as typed events | `service_mode.py`, `deadman.py`, `gl_session.py` |
 
-Everything that reaches the goggles is here: USB in `MacUSB.swift` and `WindowsUSB.swift` (with `CWindowsUSB.c` under it), `Adb.swift`,
-and `ReceiverLink.swift` with its sockets in `Connection.swift` (`tests/test_swift_core_golden.py` checks that). A system brings its
+Everything that reaches the goggles is here: USB in `MacUSB.swift` and `WindowsUSB.swift` (with `CWindowsUSB.c` under it, and
+`LibUSB0.swift` for the driver of DJI Assistant 2), `Adb.swift`, and `ReceiverLink.swift` with its sockets in `Connection.swift` (`tests/test_swift_core_golden.py` checks that). A system brings its
 own `USBBus` and `PictureSource`. The Mac's picture comes from `mac-app/app/Sources/GogglesEngine`, the one on Windows from
 `windows-native/`.
 

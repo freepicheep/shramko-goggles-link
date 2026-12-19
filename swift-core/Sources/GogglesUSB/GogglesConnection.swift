@@ -109,6 +109,9 @@ public final class GogglesConnection {
 
     // MARK: - Public
 
+    /// False when the system does not list the interface the goggles answer on.
+    public var hasLink: Bool { !candidates.isEmpty }
+
     /// Asks the goggles who they are. Changes nothing on them.
     public func identify() throws -> Identification {
         if let refusal = refusalByName { return refusal }
@@ -193,7 +196,7 @@ public final class GogglesConnection {
             } catch {
                 switch error {
                 case .busy, .noDriver: problem = error
-                case .gone, .writeTimedOut, .unusable: break
+                case .gone, .writeTimedOut, .unusable, .assistantRuns: break
                 }
                 continue
             }
@@ -209,10 +212,12 @@ public final class GogglesConnection {
         for _ in 0..<Timing.drainReads where try link.read(timeoutMilliseconds: Timing.drain).isEmpty { return }
     }
 
-    /// A device whose name says nothing gets exactly one identity request, and nothing else before its answer.
+    /// A device whose name says nothing, or a link that may be another device's, gets exactly one identity request, and nothing
+    /// else before its answer.
     private func model(of candidate: Candidate) throws -> GogglesModel? {
-        if candidate.model != nil || candidate.wasAsked { return candidate.model }
+        if candidate.wasAsked || (candidate.model != nil && candidate.link.isProven) { return candidate.model }
         candidate.wasAsked = true
+        candidate.model = nil
         try candidate.link.write(Duml.identityRequest(), timeoutMilliseconds: Timing.write)
         var reply: [UInt8] = []
         for _ in 0..<Timing.identityReplies where candidate.model == nil {

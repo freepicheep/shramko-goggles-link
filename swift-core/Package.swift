@@ -32,6 +32,8 @@ let package = Package(
         .target(name: "CWindowsUSB", linkerSettings: [
             .linkedLibrary("cfgmgr32", .when(platforms: [.windows])), .linkedLibrary("winusb", .when(platforms: [.windows])),
             .linkedLibrary("advapi32", .when(platforms: [.windows])), .linkedLibrary("ole32", .when(platforms: [.windows])),
+            .linkedLibrary("setupapi", .when(platforms: [.windows])), .linkedLibrary("newdev", .when(platforms: [.windows])),
+            .linkedLibrary("shell32", .when(platforms: [.windows])),
         ]),
         // Install, stop and remove the receiver over adb, with every safety check.
         .target(name: "GogglesDeploy", dependencies: ["GogglesProtocol"] + hashing),
@@ -43,7 +45,9 @@ let package = Package(
         .target(name: "TestSupport", dependencies: ["GogglesProtocol", "GogglesDeploy", "GogglesStream"],
                 path: "Tests/TestSupport"),
         .testTarget(name: "GogglesProtocolTests", dependencies: ["GogglesProtocol"], resources: [.copy("Golden")]),
-        .testTarget(name: "GogglesUSBTests", dependencies: ["GogglesUSB", "GogglesProtocol"],
+        // DJI's USB driver as a test plays it.
+        .target(name: "CFakeLibUSB0", dependencies: ["CWindowsUSB"], path: "Tests/CFakeLibUSB0"),
+        .testTarget(name: "GogglesUSBTests", dependencies: ["GogglesUSB", "GogglesProtocol", "CFakeLibUSB0", "CWindowsUSB"],
                     resources: [.copy("Golden")]),
         .testTarget(name: "GogglesDeployTests", dependencies: ["GogglesDeploy", "GogglesProtocol", "TestSupport"],
                     exclude: ["Golden"]),

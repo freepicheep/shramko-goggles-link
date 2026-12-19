@@ -59,6 +59,10 @@
 "These goggles run tinkerglass" = "Auf dieser Brille läuft tinkerglass";
 "Its receiver and this one must not act on the same goggles. In tinkerglass' web app turn off “Start automatically at power-on”, then switch the goggles off and on again." = "Dessen Empfänger und dieser dürfen nicht auf derselben Brille arbeiten. In der Web-App von tinkerglass „Start automatically at power-on“ ausschalten, dann die Brille aus- und wieder einschalten.";
 "Quit DJI Assistant 2, or restart the Mac, and start again." = "DJI Assistant 2 beenden oder den Mac neu starten und erneut starten.";
+"DJI Assistant 2 is open" = "DJI Assistant 2 ist offen";
+"If it is updating firmware, let that finish first. Then quit it and start again." = "Wenn es gerade die Firmware aktualisiert, lass das erst fertig werden. Beende es dann und starte erneut.";
+"The USB driver is missing" = "Der USB-Treiber fehlt";
+"The log says what to do." = "Was zu tun ist, steht im Protokoll.";
 "The goggles do not answer" = "Die Brille antwortet nicht";
 "Most likely they are switched off and only charging. Switch them on (or off and on again) and start again." = "Wahrscheinlich ist sie ausgeschaltet und lädt nur. Brille einschalten (oder aus- und wieder einschalten) und erneut starten.";
 "Could not encode the screen" = "Bildschirm konnte nicht kodiert werden";

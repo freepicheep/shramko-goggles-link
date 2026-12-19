@@ -35,6 +35,8 @@ public struct SessionProblem: Error, Equatable, Sendable {
         case usbBusy = "usb_busy"
         /// Windows has no driver for the goggles' USB link yet.
         case noDriver = "no_driver"
+        /// DJI Assistant 2 runs on this PC, perhaps in the middle of a firmware update.
+        case assistantOpen = "assistant_open"
         case gogglesSilent = "goggles_silent"
         case badOptions = "bad_options"
         case uninstallFailed = "uninstall_failed"

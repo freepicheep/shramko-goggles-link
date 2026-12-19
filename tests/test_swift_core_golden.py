@@ -41,6 +41,12 @@ def test_few_files_reach_the_goggles():
     core, engine, windows = 'swift-core/Sources', 'mac-app/app/Sources/GogglesEngine', 'windows-app/Sources'
     assert files(core, r'import IO(Kit|USBHost)|IOUSB|DeviceRequest') == {'MacUSB.swift'}
     assert files(core, r'WinUsb_|sgl_link_(open|write)\(') == {'CWindowsUSB.c', 'WindowsUSB.swift'}
+    assert files(core, r'sgl_libusb0_(load|nodes)\(') == {'LibUSB0.c', 'LibUSB0.swift', 'WindowsUSB.swift'}
+    # Windows' drivers are changed in one place, and the program with administrator rights is this one
+    assert files(core, r'DiInstallDevice|DiUninstallDevice|ShellExecute') == {'WindowsSetup.c'}
+    assert files(core, r'sgl_(install_winusb|remove_node|run_as_administrator)\(') == {'WindowsSetup.c', 'WindowsDriver.swift'}
+    # DJI Assistant 2 is only looked for: it may be updating the goggles' firmware
+    assert not files(core, r'TerminateProcess|WM_CLOSE|taskkill')
     assert files(core, r'\bProcess\(\)|posix_spawn|NSTask') == {'Adb.swift'}
     assert files(core, r'\bsocket\(') == {'Connection.swift'}
     assert files(core, r'\bConnection\(') == {'ReceiverLink.swift'}

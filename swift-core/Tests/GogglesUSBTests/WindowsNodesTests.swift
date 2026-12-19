@@ -51,7 +51,7 @@ struct WindowsNodesTests {
         #expect(all[1].location == other)      // Windows named no port
     }
 
-    @Test(arguments: [("WinUSB", 0, nil), ("", 28, "no driver"), ("WinUSB", 10, "problem 10"), ("libusb0_dji", 0, "DJI Assistant 2"),
+    @Test(arguments: [("WinUSB", 0, nil), ("", 28, "no driver"), ("WinUSB", 10, "problem 10"), ("libusb0_dji", 0, nil), ("libusb0_dji", 28, "no driver"),
                       ("usbser", 0, "usbser")])
     func driver(service: String, problem: Int, says: String?) throws {
         let node = try #require(WindowsDevice.all(in: Self.goggles(control: service, problem: problem))[0].interface(4))

@@ -17,7 +17,11 @@ private final class FakeBus: USBBus, @unchecked Sendable {
 
         init(_ bus: FakeBus) { self.bus = bus }
 
-        func open() throws(USBError) { if bus.isBusy() { throw .busy("claimed") } }
+        func open() throws(USBError) {
+            bus.looks.with { $0 += 1 }
+            if bus.driver.value.isMissing { throw .noDriver("no driver") }
+            if bus.isBusy() { throw .busy("claimed") }
+        }
         func close() {}
 
         func write(_ packet: [UInt8], timeoutMilliseconds: Int) throws(USBError) {
@@ -39,6 +43,9 @@ private final class FakeBus: USBBus, @unchecked Sendable {
     var name = "Goggles3-X", release: UInt16 = 0x0100
     var isConnected = Locked(true), isBusy: () -> Bool = { false }, answers = true, inServiceMode = false
     let switched = Locked(false), written = Locked<[[UInt8]]>([])
+    /// What only Windows has.
+    let driver = Locked(Driver()), looks = Locked(0)
+    struct Driver { var isMissing = false, declines = false, hasInterface = true, assistantRuns = false, asked: [DriverUse] = [] }
     var reply: [UInt8] = Array("<dji><device id=\"E3T ZV902\"/><release version=\"01.00.1400\"/></dji>".utf8)
 
     func devices() throws(USBError) -> [USBDeviceDescription] {
@@ -47,7 +54,19 @@ private final class FakeBus: USBBus, @unchecked Sendable {
                                 endpoints: [Duml.endpoints[0].out, Duml.endpoints[0].in])
         let adb = USBInterface(number: 2, class: 0xFF, subclass: 0x42, protocol: 1, endpoints: [])
         return [USBDeviceDescription(productName: name, location: "1-1", release: release,
-                                     interfaces: inServiceMode ? [bulk, adb] : [bulk])]
+                                     interfaces: inServiceMode ? [bulk, adb] : driver.value.hasInterface ? [bulk] : [])]
+    }
+
+    func checkForAssistant() throws(USBError) {
+        if driver.value.assistantRuns { throw .assistantRuns("Assistant is open") }
+    }
+
+    func installDriver(on: USBDeviceDescription, for use: DriverUse, notice: (String) -> Void) throws(USBError) -> Bool {
+        driver.with { $0.asked.append(use) }
+        notice("click Yes")
+        if driver.value.declines { throw .noDriver("You chose No") }
+        driver.with { $0.isMissing = false }
+        return true
     }
 
     func link(to: USBDeviceDescription, interface: Int, endpoints: Duml.Endpoints) -> Link { Link(self) }
@@ -95,6 +114,7 @@ final class SessionTests {
         var timing = ServiceMode<FakeBus>.Timing()
         (timing.poll, timing.usbPoll, timing.adbPoll) = (0.002, 0.002, 0.002)
         (timing.hint, timing.giveUp, timing.busyRounds, timing.adbRounds) = (0.02, 0.05, 12, 5)
+        (timing.settle, timing.afterDriver, timing.adbDriverRound) = (0.002, 0.002, 3)
         return timing
     }
 
@@ -178,6 +198,47 @@ final class SessionTests {
         let adb = FakeADB("none") { true }
         #expect(problem { try session(adb).stream(from: FakeSource(), options: .init()) } == .notGoggles3)
         #expect(bus.written.value.isEmpty && adb.looked.value == 0)
+    }
+
+    @Test func nothingIsSentWhileDJIAssistantRuns() {
+        bus.driver.with { $0.assistantRuns = true }
+        let adb = FakeADB("none") { true }
+        for run in [{ try self.session(adb).stream(from: FakeSource(), options: .init()) }, { try self.session(adb).uninstall() },
+                    { try self.session(adb).detect() }] {
+            #expect(problem(run) == .assistantOpen)
+        }
+        #expect(bus.written.value.isEmpty && adb.looked.value == 0)
+    }
+
+    @Test func aMissingDriverIsSetUpOnceWindowsHasSettled() throws {
+        bus.driver.with { $0.isMissing = true }
+        let switched = bus.switched, adb = FakeADB { switched.value }
+        stopOnce("state streaming")
+        #expect(throws: Interrupted.self) {
+            try self.session(adb).stream(from: FakeSource(), options: .init(), connect: { FakeGoggles() })
+        }
+        #expect(bus.driver.value.asked == [.control] && events.value.contains("warn click Yes"))
+        #expect(bus.looks.value > 4 && adb.tape.difference == nil && adb.tape.left.isEmpty)
+    }
+
+    @Test func aDriverThatIsDeclinedEndsTheRun() {
+        bus.driver.with { ($0.isMissing, $0.declines) = (true, true) }
+        #expect(problem { try session(FakeADB("none") { false }).stream(from: FakeSource(), options: .init()) } == .noDriver)
+        #expect(bus.written.value.isEmpty && bus.driver.value.asked == [.control])
+    }
+
+    @Test func adbGetsItsDriverOnce() {
+        bus.inServiceMode = true
+        #expect(problem { try session(FakeADB("none") { false }).stream(from: FakeSource(), options: .init()) } == .adbNeverOnline)
+        #expect(bus.driver.value.asked == [.adb] && bus.written.value.isEmpty)
+    }
+
+    @Test func gogglesWithoutTheirInterfaceAreWaitedFor() {
+        bus.driver.with { $0.hasInterface = false }
+        stopOnce("warn The goggles are on USB, but without the interface this program talks to. Pull the USB-C cable out, wait 5 "
+                 + "seconds and plug it in again. This continues by itself.")
+        #expect(throws: Interrupted.self) { try self.session(FakeADB("none") { false }).stream(from: FakeSource(), options: .init()) }
+        #expect(bus.written.value.isEmpty && bus.driver.value.asked.isEmpty)
     }
 
     @Test func silentGoggles() {

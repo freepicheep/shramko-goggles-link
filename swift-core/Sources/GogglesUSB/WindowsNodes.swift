@@ -80,16 +80,41 @@ struct WindowsDevice {
     /// Why the interface cannot be used, when its driver is the reason.
     static func driverProblem(of node: WindowsNode) -> String? {
         let service = node.service.lowercased()
-        if service == "winusb", node.problem == 0 { return nil }
+        if node.hasAssistantDriver || (service == "winusb" && node.problem == 0) { return nil }
         let what = if service.isEmpty || node.problem == 28 {
             "Windows has no driver for the goggles' USB link yet."
         } else if service == "winusb" {
             "Windows cannot start the driver of the goggles' USB link (problem \(node.problem) in the Device Manager)."
-        } else if service.hasPrefix("libusb0") {
-            "The goggles' USB link has the driver of DJI Assistant 2 (\(node.service)), which this version cannot use."
         } else {
             "The goggles' USB link has a driver this program cannot use (\(node.service))."
         }
         return what + " Nothing was sent to the goggles."
     }
+
+    /// The interface that may get Windows' own driver: only one of Goggles 3, or of a device that says nothing about itself, and
+    /// only when it cannot be used as it is.
+    func interfaceToSetUp(for use: DriverUse, canBeOpened: (WindowsNode) -> Bool) -> WindowsNode? {
+        let description = description
+        guard !description.runsTinkerglass else { return nil }
+        if case .other = description.verdict { return nil }
+        func tag(_ node: WindowsNode) -> InterfaceTag? { description.interfaces.first { $0.number == node.interface }?.tag }
+        switch use {
+        case .control:
+            guard let node = interface(Self.control), tag(node) == .bulk else { return nil }
+            return Self.driverProblem(of: node) == nil && canBeOpened(node) ? nil : node
+        case .adb:
+            return interfaces.first { tag($0) == .adb && ($0.service.isEmpty || $0.problem != 0) }
+        }
+    }
+
+    /// What `installDriver` may have set up.
+    var interfacesToRestore: [WindowsNode] {
+        if case .other = description.verdict { return [] }
+        return interfaces.filter { (3...7).contains($0.interface!) && $0.service.uppercased() == "WINUSB" }
+    }
+}
+
+extension WindowsNode {
+    /// DJI Assistant 2 installs a driver of the libusb-win32 family.
+    var hasAssistantDriver: Bool { service.lowercased().hasPrefix("libusb0") && problem == 0 }
 }

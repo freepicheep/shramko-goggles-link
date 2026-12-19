@@ -13,17 +13,27 @@ public enum USBError: Error, Equatable, Sendable {
     case unusable(String)
     /// Windows has no driver on the interface that this program can use. The text is for the user.
     case noDriver(String)
+    /// DJI Assistant 2 runs, or nobody can say whether it does. It may be updating the goggles' firmware, and an update that is
+    /// cut off can leave them unusable: nothing may be sent to them. The text is for the user.
+    case assistantRuns(String)
 }
 
 /// One pair of bulk endpoints on one interface of one device.
 public protocol BulkLink: AnyObject {
     var endpoints: Duml.Endpoints { get }
     var interface: Int { get }
+    /// False when the open link may belong to another device than the one it was made for. Then the goggles have to say who they
+    /// are, whatever name the device has.
+    var isProven: Bool { get }
     func open() throws(USBError)
     func close()
     func write(_ packet: [UInt8], timeoutMilliseconds: Int) throws(USBError)
     /// Empty when nothing arrived in time.
     func read(timeoutMilliseconds: Int) throws(USBError) -> [UInt8]
+}
+
+extension BulkLink {
+    public var isProven: Bool { true }
 }
 
 public struct USBInterface: Equatable, Sendable {
@@ -76,4 +86,27 @@ public protocol USBBus {
     /// Every 2CA3:0020 device that is connected now.
     func devices() throws(USBError) -> [USBDeviceDescription]
     func link(to device: USBDeviceDescription, interface: Int, endpoints: Duml.Endpoints) throws(USBError) -> Link
+
+    // Only Windows has these.
+
+    /// Throws `.assistantRuns` when the goggles must be left alone.
+    func checkForAssistant() throws(USBError)
+    /// Gives the interface the system's own driver. False when that is not what is missing; `.noDriver` when it did not work.
+    /// - Parameter notice: what the user has to know now, because Windows is about to ask them.
+    func installDriver(on device: USBDeviceDescription, for use: DriverUse, notice: (String) -> Void) throws(USBError) -> Bool
+    /// Undoes `installDriver`: the system chooses the driver again.
+    func restoreDriver(log: (String) -> Void) throws(USBError)
+}
+
+public enum DriverUse: String, Sendable {
+    /// The interface that switches service mode on.
+    case control
+    /// The Android interface that is there in service mode.
+    case adb
+}
+
+extension USBBus {
+    public func checkForAssistant() throws(USBError) {}
+    public func installDriver(on: USBDeviceDescription, for: DriverUse, notice: (String) -> Void) throws(USBError) -> Bool { false }
+    public func restoreDriver(log: (String) -> Void) throws(USBError) { log("This system needs no driver for the goggles.") }
 }

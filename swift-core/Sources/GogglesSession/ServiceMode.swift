@@ -16,6 +16,9 @@ struct ServiceMode<Bus: USBBus> {
         var hint = 25.0
         var giveUp = 180.0
         var busyRounds = 150, adbRounds = 60, adbPoll = 1.0
+        /// Windows lists new goggles piece by piece and installs its own drivers meanwhile. After so many looks it is done.
+        var settle = 1.5, driverRounds = 4, interfaceRounds = 20, adbDriverRound = 20
+        var afterDriver = 2.0, driverTries = 2
     }
 
     static var tinkerglass: String {
@@ -30,7 +33,7 @@ struct ServiceMode<Bus: USBBus> {
             + "continues by itself."
     }
     static var staysBusy: String {
-        "Another program keeps the goggles busy. Quit DJI Assistant 2, or restart the Mac, and try again."
+        "Another program keeps the goggles busy. Quit DJI Assistant 2, or restart the computer, and try again."
     }
 
     let bus: Bus
@@ -45,6 +48,7 @@ struct ServiceMode<Bus: USBBus> {
     private final class Progress {
         var busyRounds = 0
         var isWaiting = false
+        var unsettledRounds = 0, driverTries = 0
     }
 
     func reach() throws {
@@ -60,6 +64,10 @@ struct ServiceMode<Bus: USBBus> {
             // First, also when USB shows service mode: it ties adb to these goggles.
             if try findOverADB() { return say("Already in service mode.") }
             if goggles.device.isInServiceMode { break }     // adb does not list them yet
+            guard goggles.hasLink else {
+                try waitForInterface(progress)
+                continue
+            }
             do {
                 switch try goggles.identify() {
                 case .goggles3(let answer):
@@ -79,7 +87,11 @@ struct ServiceMode<Bus: USBBus> {
             } catch USBError.busy {
                 try waitWhileBusy(progress)
                 continue
+            } catch USBError.noDriver(let why) {
+                try setUpDriver(on: goggles.device, because: why, progress)
+                continue
             }
+            progress.unsettledRounds = 0
             let now = clock.now
             if silentSince == nil {
                 emit(.state(.gogglesSilent))
@@ -109,8 +121,10 @@ struct ServiceMode<Bus: USBBus> {
         SessionProblem(.twoGoggles, "two or more DJI Goggles 3 on USB: \(names.joined(separator: ", ")). Connect only one.")
     }
 
-    /// Opens the chosen device; sends nothing. Another model ends the run here.
+    /// Opens the chosen device; sends nothing. Another model ends the run here, and so does DJI Assistant 2: it is looked for
+    /// every time, because it may have been started meanwhile to update the goggles.
     func openGoggles() throws -> GogglesConnection {
+        do { try bus.checkForAssistant() } catch USBError.assistantRuns(let text) { throw SessionProblem(.assistantOpen, text) }
         do {
             let goggles = try GogglesConnection(on: bus, named: name, clock: clock)
             // Known by its name: this sends nothing either.
@@ -132,6 +146,7 @@ struct ServiceMode<Bus: USBBus> {
             } catch SelectionError.notConnected {
                 if !progress.isWaiting { emit(.state(.waitingForUSB)) }
                 progress.isWaiting = true
+                progress.unsettledRounds = 0
                 try clock.sleep(timing.usbPoll)
             } catch USBError.busy {
                 try waitWhileBusy(progress)
@@ -152,6 +167,47 @@ struct ServiceMode<Bus: USBBus> {
         try clock.sleep(timing.poll)
     }
 
+    // MARK: - Windows' drivers
+
+    private func waitForInterface(_ progress: Progress) throws {
+        progress.unsettledRounds += 1
+        if progress.unsettledRounds == timing.interfaceRounds + 1 {
+            emit(.warning("The goggles are on USB, but without the interface this program talks to. Pull the USB-C cable out, wait "
+                          + "5 seconds and plug it in again. This continues by itself."))
+        }
+        try clock.sleep(timing.settle)
+    }
+
+    private func setUpDriver(on device: USBDeviceDescription, because why: String, _ progress: Progress) throws {
+        progress.unsettledRounds += 1
+        guard progress.unsettledRounds > timing.driverRounds else {
+            if progress.unsettledRounds == 1 { say("Windows is still setting up the goggles' USB connection. Waiting...") }
+            return try clock.sleep(timing.settle)
+        }
+        say(why)
+        progress.driverTries += 1
+        guard progress.driverTries <= timing.driverTries else {
+            throw SessionProblem(.noDriver, "Windows has no working USB driver for the goggles and it could not be set up. Start again "
+                                 + "and click Yes when Windows asks, or install DJI Assistant 2 (Consumer Drones Series), close it, and "
+                                 + "start again.")
+        }
+        _ = try installDriver(on: device, for: .control)        // false: Windows got ready meanwhile
+        progress.unsettledRounds = 0
+    }
+
+    private func installDriver(on device: USBDeviceDescription, for use: DriverUse) throws -> Bool {
+        do {
+            guard try bus.installDriver(on: device, for: use, notice: { emit(.warning($0)) }) else { return false }
+        } catch USBError.noDriver(let why) {
+            throw SessionProblem(.noDriver, why)
+        }
+        say("The USB driver is set up.")
+        try clock.sleep(timing.afterDriver)
+        return true
+    }
+
+    // MARK: - adb
+
     private func findOverADB() throws -> Bool {
         do { return try adb.findGoggles() } catch let two as Adb.TwoGoggles {
             throw Self.twoGoggles(two.serials.map { "Goggles3-\($0)" })
@@ -161,11 +217,23 @@ struct ServiceMode<Bus: USBBus> {
     private func waitForADB() throws {
         emit(.state(.waitingForADB))
         say("Waiting for adb...")
-        for _ in 0..<timing.adbRounds {
+        var round = 0, hasAskedForDriver = false
+        while round < timing.adbRounds {
             try clock.sleep(timing.adbPoll)
             if try findOverADB() { return say("adb sees the goggles.") }
+            round += 1
+            // Older versions of Windows have no driver of their own for the Android interface.
+            if round == timing.adbDriverRound, !hasAskedForDriver {
+                hasAskedForDriver = true
+                if try giveADBItsDriver() { round = 0 }
+            }
         }
         let listed = adb.listed.isEmpty ? "" : " (it lists: \(adb.listed.joined(separator: ", ")))"
         throw SessionProblem(.adbNeverOnline, "adb never saw the goggles\(listed). Try: adb devices")
+    }
+
+    private func giveADBItsDriver() throws -> Bool {
+        guard let device = try? bus.devices().chooseGoggles(named: name), device.isInServiceMode else { return false }
+        return try installDriver(on: device, for: .adb)
     }
 }
