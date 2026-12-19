@@ -35,18 +35,6 @@ def _calls(fn, attr):
                and getattr(n.func.value, 'id', '') == 'deadman' for n in ast.walk(fn))
 
 
-def _mac_app_covered():
-    """The Mac app's helper: gl_backend.dispatch() installs the keep-alive, then calls gl_session.run_stream(), which
-    deploys (gl_session is imported by nothing else)."""
-    backend = REPO / 'mac-app' / 'backend'
-    tree = ast.parse((backend / 'gl_backend.py').read_text(encoding='utf-8'))
-    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'dispatch')
-    line = {ast.unparse(n.func): n.lineno for n in ast.walk(fn) if isinstance(n, ast.Call)}
-    installed = line['deps.deadman.install']
-    assert installed < line['gl_session.run_stream'] and installed < line['gl_session.run_uninstall']
-    return {backend / 'gl_session.py'}
-
-
 def test_every_deploy_caller_installs_the_keepalive():
     callers = _deploy_callers()
     names = {(p.name, fn.name) for p, fn in callers}
@@ -56,7 +44,6 @@ def test_every_deploy_caller_installs_the_keepalive():
     covered = {p for p, fn in callers if _calls(fn, 'install')}
     covered |= {p for p, _ in callers if any(_calls(f, 'install') for f in ast.walk(ast.parse(
         p.read_text(encoding='utf-8'))) if isinstance(f, ast.FunctionDef) and f.name == 'main')}
-    covered |= _mac_app_covered()
     missing = [f'{p.name}:{fn.name}' for p, fn in callers if p not in covered]
     assert not missing, f'deploy() without deadman.install (the watchdog acts ~90 s in): {missing}'
 

@@ -77,7 +77,7 @@
 "The helper program ended unexpectedly (code %lld)." = "Das Hilfsprogramm wurde unerwartet beendet (Code %lld).";
 
 /* System check */
-"Helper program (gl_backend)" = "Hilfsprogramm (gl_backend)";
+"Helper program (gl-engine)" = "Hilfsprogramm (gl-engine)";
 "Shramko Goggles Link core" = "Shramko-Goggles-Link-Kern";
 "System check: something is missing" = "Systemcheck: Es fehlt noch etwas";
 "missing from the app bundle – rebuild the app" = "fehlt im App-Paket – App neu bauen";

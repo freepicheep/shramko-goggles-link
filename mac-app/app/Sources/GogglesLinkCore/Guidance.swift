@@ -187,24 +187,17 @@ public enum Guidance {
 
     public static func name(of tool: Toolchain.Tool) -> String {
         switch tool {
-        case .python: return "Python 3"
-        case .backend: return String(localized: "Helper program (gl_backend)")
+        case .engine: return String(localized: "Helper program (gl-engine)")
         case .upstream: return String(localized: "Shramko Goggles Link core")
-        case .pyusb: return "pyusb"
         case .adb: return "adb (Android Platform-Tools)"
-        case .ffmpeg: return "ffmpeg"
-        case .libusb: return "libusb"
         }
     }
 
     /// The Homebrew command that installs a missing tool; nil for parts that ship inside the app.
     public static func installCommand(for tool: Toolchain.Tool) -> String? {
         switch tool {
-        case .python: return "brew install python"
         case .adb: return "brew install --cask android-platform-tools"
-        case .ffmpeg: return "brew install ffmpeg"
-        case .libusb: return "brew install libusb"
-        case .backend, .upstream, .pyusb: return nil
+        case .engine, .upstream: return nil
         }
     }
 }

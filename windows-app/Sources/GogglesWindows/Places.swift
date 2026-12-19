@@ -65,6 +65,7 @@ public struct Places: Sendable {
             if hasSignedPair(url) { return url }
         }
         let candidates = [folders[0].appendingPathComponent("analog_channel_builtin.json")]
+            + folders.map { $0.appendingPathComponent("assets/analog_channel_builtin.json") }
             + folders.map { $0.appendingPathComponent("gui/analog_channel_builtin.json") }
         return candidates.first(where: hasSignedPair)
     }
