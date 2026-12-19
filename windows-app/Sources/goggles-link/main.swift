@@ -1,0 +1,3 @@
+import GogglesWindows
+
+Program.main()

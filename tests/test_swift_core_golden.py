@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Swift core (swift-core/) is tested against recordings of this Python. They must be the recordings of the Python
+"""The Swift core (swift-core/) and the Windows program on it (windows-app/) are tested against recordings of this Python. They must be the recordings of the Python
 as it is now: a change here that the Swift does not follow has to show up as a failed test.
 
-When this fails: run the script it names, then make `swift test` in swift-core pass again."""
+When this fails: run the script it names, then make `swift test` in that folder pass again."""
 import importlib.util
 import json
 import re
@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SWIFT = ROOT / 'swift-core'
 
 
 def script(name):
@@ -22,26 +21,33 @@ def script(name):
 
 
 @pytest.mark.parametrize('name, folder', [
-    ('golden_protocol', 'GogglesProtocolTests'), ('golden_usb', 'GogglesUSBTests'),
-    ('golden_deploy', 'GogglesDeployTests'), ('golden_stream', 'GogglesStreamTests')])
+    ('golden_protocol', 'swift-core/Tests/GogglesProtocolTests'), ('golden_usb', 'swift-core/Tests/GogglesUSBTests'),
+    ('golden_deploy', 'swift-core/Tests/GogglesDeployTests'), ('golden_stream', 'swift-core/Tests/GogglesStreamTests'),
+    ('golden_helper', 'windows-app/Tests/GogglesWindowsTests')])
 def test_recordings_are_current(name, folder):
-    golden = SWIFT / 'Tests' / folder / 'Golden'
+    golden = ROOT / folder / 'Golden'
     for file, document in script(name).documents().items():
         stored = json.loads((golden / file).read_text(encoding='utf-8'))
         assert json.loads(json.dumps(document)) == stored, \
             '%s is out of date: run python3 tests/swift_core/%s.py' % (file, name)
 
 
-def test_only_three_files_reach_the_goggles():
+def test_few_files_reach_the_goggles():
     """USB, adb and the receiver's connection. Everything else goes through them, so a review knows where to look."""
     def files(folder, pattern):
-        return {p.name for p in (ROOT / folder).rglob('*.swift') if re.search(pattern, p.read_text(encoding='utf-8'))}
+        return {p.name for p in (ROOT / folder).rglob('*') if p.suffix in ('.swift', '.c')
+                and re.search(pattern, p.read_text(encoding='utf-8'))}
 
-    core, engine = 'swift-core/Sources', 'mac-app/app/Sources/GogglesEngine'
+    core, engine, windows = 'swift-core/Sources', 'mac-app/app/Sources/GogglesEngine', 'windows-app/Sources'
     assert files(core, r'import IO(Kit|USBHost)|IOUSB|DeviceRequest') == {'MacUSB.swift'}
+    assert files(core, r'WinUsb_|sgl_link_(open|write)\(') == {'CWindowsUSB.c', 'WindowsUSB.swift'}
     assert files(core, r'\bProcess\(\)|posix_spawn|NSTask') == {'Adb.swift'}
-    assert files(core, r'\bplatformSocket\(|\bsocket\(') == {'ReceiverLink.swift'}
+    assert files(core, r'\bsocket\(') == {'Connection.swift'}
+    assert files(core, r'\bConnection\(') == {'ReceiverLink.swift'}
     # service mode is switched on in one place, after the goggles have said who they are
     assert files(core, r'\.serviceModeRequest\(') == {'GogglesConnection.swift'}
     # the Mac's engine names the bus and nothing below it
     assert not files(engine, r'\bProcess\(\)|posix_spawn|NSTask|IOUSB|\bsocket\(|BulkLink|GogglesConnection|Duml')
+    # nor the Windows program, which starts one more program: the screen capture
+    assert not files(windows, r'WinUsb|sgl_|\bsocket\(|BulkLink|GogglesConnection|Duml')
+    assert files(windows, r'\bProcess\(\)|CreateProcess|ShellExecute') == {'CaptureHelper.swift'}
