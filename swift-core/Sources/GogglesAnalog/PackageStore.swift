@@ -153,7 +153,7 @@ public final class PackageStore: Sendable {
         }
         _ = try ZipArchive.check(url: part, size: size, entryPath: offer.version.entry.path)
         do {
-            _ = try fm.replaceItemAt(target, withItemAt: part)
+            try replaceFileAtomic(at: target, with: part)
         } catch {
             throw PackageError(.unpack, "\(error)")
         }

@@ -191,6 +191,7 @@ public final class AnalogRunner: Sendable {
         var current: AnalogRun?
         var session: AnalogRunParams?
         var isIdle = true
+        var finishing = 0
         var adbDevices: (@Sendable () -> [String])?
         var onEvent: (@Sendable (AnalogRunnerEvent) -> Void)?
     }
@@ -389,16 +390,20 @@ public final class AnalogRunner: Sendable {
 
     @discardableResult
     public func waitIdle(timeout: Double? = nil) -> Bool {
+        func settled() -> Bool {
+            let s = state.value
+            return s.isIdle && s.finishing == 0
+        }
         idleCondition.lock()
         defer { idleCondition.unlock() }
         if let timeout {
             let limit = Date(timeIntervalSinceNow: timeout)
-            while !state.value.isIdle {
-                if !idleCondition.wait(until: limit) { return state.value.isIdle }
+            while !settled() {
+                if !idleCondition.wait(until: limit) { return settled() }
             }
             return true
         }
-        while !state.value.isIdle { idleCondition.wait() }
+        while !settled() { idleCondition.wait() }
         return true
     }
 
@@ -437,15 +442,17 @@ public final class AnalogRunner: Sendable {
     private func chain(_ run: AnalogRun) {
         defer {
             run.markStarted()
-            idleCondition.lock()
             state.with { s in
                 s.current = nil
                 s.isIdle = true
+                s.finishing += 1
             }
-            idleCondition.broadcast()
-            idleCondition.unlock()
             run.markDone()
             emit(.finished(run))
+            idleCondition.lock()
+            state.with { s in s.finishing -= 1 }
+            idleCondition.broadcast()
+            idleCondition.unlock()
         }
         do {
             execute(run)

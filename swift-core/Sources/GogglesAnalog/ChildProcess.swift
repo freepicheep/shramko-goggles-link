@@ -34,36 +34,41 @@ public struct SystemProcessLauncher: AnalogProcessLauncher {
     #if os(Windows)
     private final class WindowsHandle: AnalogChildProcess, @unchecked Sendable {
         let pid: Int32
-        private let handle: Locked<HANDLE?>
-        private let status = Locked<Int32?>(nil)
+        private let lock = NSLock()
+        private var processHandle: HANDLE?
+        private var exitStatus: Int32?
 
         init(pid: Int32, processHandle: HANDLE) {
             self.pid = pid
-            self.handle = Locked(processHandle)
+            self.processHandle = processHandle
         }
 
         deinit {
-            if let h = handle.value { CloseHandle(h) }
+            lock.lock()
+            let h = processHandle
+            processHandle = nil
+            lock.unlock()
+            if let h { CloseHandle(h) }
         }
 
         func poll() -> Int32? {
-            if let done = status.value { return done }
-            return handle.with { h in
-                guard let proc = h else { return status.value }
-                var code: DWORD = 0
-                guard GetExitCodeProcess(proc, &code) else {
-                    CloseHandle(proc)
-                    h = nil
-                    status.value = 1
-                    return 1
-                }
-                if code == 259 { return nil } // STILL_ACTIVE
+            lock.lock()
+            defer { lock.unlock() }
+            if let done = exitStatus { return done }
+            guard let proc = processHandle else { return exitStatus }
+            var code: DWORD = 0
+            guard GetExitCodeProcess(proc, &code) else {
                 CloseHandle(proc)
-                h = nil
-                let signed = Int32(bitPattern: code)
-                status.value = signed
-                return signed
+                processHandle = nil
+                exitStatus = 1
+                return 1
             }
+            if code == 259 { return nil } // STILL_ACTIVE
+            CloseHandle(proc)
+            processHandle = nil
+            let signed = Int32(bitPattern: code)
+            exitStatus = signed
+            return signed
         }
     }
 
@@ -87,7 +92,7 @@ public struct SystemProcessLauncher: AnalogProcessLauncher {
         }
         defer { CloseHandle(nulHandle) }
 
-        let logHandle = logFile.path.withCString(encodedAs: UTF16.self) {
+        let logHandle = fsPath(logFile).withCString(encodedAs: UTF16.self) {
             CreateFileW($0, DWORD(FILE_APPEND_DATA), DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE),
                         &sa, DWORD(OPEN_ALWAYS), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
         }
@@ -118,7 +123,7 @@ public struct SystemProcessLauncher: AnalogProcessLauncher {
             var pi = PROCESS_INFORMATION()
             var cmdUTF16 = Array(cmdLine.utf16) + [0]
             let ok = executable.withCString(encodedAs: UTF16.self) { appPtr in
-                workingDirectory.path.withCString(encodedAs: UTF16.self) { cwdPtr in
+                fsPath(workingDirectory).withCString(encodedAs: UTF16.self) { cwdPtr in
                     envBlock.withUnsafeMutableBufferPointer { envBuf in
                         cmdUTF16.withUnsafeMutableBufferPointer { cmdBuf in
                             CreateProcessW(appPtr, cmdBuf.baseAddress, nil, nil, true, flags,

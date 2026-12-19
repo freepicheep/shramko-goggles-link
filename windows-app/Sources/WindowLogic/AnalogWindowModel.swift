@@ -88,7 +88,7 @@ public final class AnalogWindowModel {
     ) {
         let places = Places(environment: environment, program: program)
         let base = PanelFacts.defaultBase(environment: environment)
-        let programPath = program.path
+        let programPath = program.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } ?? "" }
         self.init(baseDirectory: base) { emit in
             guard let adbFirst = places.adb.first else { return nil }
             let adbURL = URL(fileURLWithPath: adbFirst)

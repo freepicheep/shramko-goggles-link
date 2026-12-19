@@ -147,7 +147,7 @@ def channel_cases():
                 'maintenance': maint['version'] if maint else None,
             }
         channels.append({
-            'label': label, 'rel': str(jpath.relative_to(REPO)),
+            'label': label, 'rel': jpath.relative_to(REPO).as_posix(),
             'signer': signer, 'serial': doc['serial'], 'published': doc['published'],
             'withdrawn': doc['withdrawn'], 'known_names': view.known_firmware_names(),
             'date': view.date, 'offers': offers,

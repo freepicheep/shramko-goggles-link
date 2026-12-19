@@ -9,6 +9,10 @@ import CryptoKit
 import Crypto
 #endif
 
+#if os(Windows)
+import WinSDK
+#endif
+
 public enum AnalogChannelConstants {
     public static let repoURL = "https://github.com/AndriiShramko/shramko-analog-fpv-link"
     public static let channelURLs: [(host: String, url: String)] = [
@@ -773,6 +777,25 @@ func sha256File(_ url: URL) throws -> String {
     return hasher.finalize().map { String(format: "%02x", $0) }.joined()
 }
 
+func fsPath(_ url: URL) -> String {
+    url.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } ?? url.path }
+}
+
+func replaceFileAtomic(at target: URL, with temp: URL) throws {
+    #if os(Windows)
+    let ok = fsPath(temp).withCString(encodedAs: UTF16.self) { src in
+        fsPath(target).withCString(encodedAs: UTF16.self) { dst in
+            MoveFileExW(src, dst, DWORD(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        }
+    }
+    if !ok {
+        throw CocoaError(.fileWriteUnknown)
+    }
+    #else
+    _ = try FileManager.default.replaceItemAt(target, withItemAt: temp)
+    #endif
+}
+
 func writeAtomic(data: Data, to path: URL) throws {
     let fm = FileManager.default
     try fm.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -790,7 +813,7 @@ func writeAtomic(data: Data, to path: URL) throws {
     }
     for attempt in 0..<40 {
         do {
-            _ = try fm.replaceItemAt(path, withItemAt: tmp)
+            try replaceFileAtomic(at: path, with: tmp)
             return
         } catch {
             if attempt == 39 {

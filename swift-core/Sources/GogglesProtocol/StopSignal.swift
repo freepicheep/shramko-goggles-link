@@ -66,7 +66,7 @@ public final class StopSignal: SessionClock, @unchecked Sendable {
                 }
                 let left = end - now
                 if left <= 0 { return false }
-                condition.wait(until: Date(timeIntervalSinceNow: left))
+                _ = condition.wait(until: Date(timeIntervalSinceNow: left))
             }
             return true
         }
