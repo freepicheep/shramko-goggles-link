@@ -449,30 +449,6 @@ public final class PackageStore: Sendable {
         maxBytes: Int64,
         onChunk: (Data) throws -> Void
     ) throws {
-        guard let url = URL(string: urlString) else { throw URLError(.badURL) }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.httpMethod = "GET"
-        let semaphore = DispatchSemaphore(value: 0)
-        final class Box: @unchecked Sendable { var result: Result<Data, Error>? }
-        let box = Box()
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
-            defer { semaphore.signal() }
-            if let error { box.result = .failure(error); return }
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                box.result = .failure(URLError(.badServerResponse)); return
-            }
-            box.result = .success(data ?? Data())
-        }
-        task.resume()
-        _ = semaphore.wait(timeout: .now() + timeout + 1)
-        guard let result = box.result else { task.cancel(); throw URLError(.timedOut) }
-        let data = try result.get()
-        var offset = 0
-        let step = 1 << 16
-        while offset < data.count && Int64(offset) < maxBytes {
-            let end = min(data.count, offset + step)
-            try onChunk(data.subdata(in: offset..<end))
-            offset = end
-        }
+        try StreamingHTTP.stream(url: urlString, timeout: timeout, maxBytes: maxBytes, onChunk: onChunk)
     }
 }

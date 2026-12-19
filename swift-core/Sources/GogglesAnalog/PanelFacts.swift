@@ -149,9 +149,19 @@ public enum PanelFacts {
         return doc.objectValue
     }
 
+    /// Default per-user Analog FPV data directory (`%LOCALAPPDATA%\ShramkoGogglesLink\analog` or `~/ShramkoGogglesLink/analog`).
+    public static func defaultBase(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        defaultAnalogBase(environment: environment)
+    }
+
     /// Standalone PC-screen gate when no `AnalogController` is active in this process.
-    public static func standalonePCScreenGate(base: URL? = nil, bus: String? = nil, pauseOK: Bool = false) -> KeepGateReason? {
-        let dir = base ?? defaultAnalogBase()
+    public static func standalonePCScreenGate(
+        base: URL? = nil,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        bus: String? = nil,
+        pauseOK: Bool = false
+    ) -> KeepGateReason? {
+        let dir = base ?? defaultAnalogBase(environment: environment)
         if AnalogJournal(path: dir.appendingPathComponent("journal.json")).live() != nil {
             return .analogBusy
         }

@@ -61,7 +61,7 @@ firmware, Intel Macs.
 
 - 360° films, 360° websites and the screen fixed in space are on the Mac only; none has been seen in goggles yet.
 - Of the websites: the simulated mouse for other sites' players, fisheye films on DeoVR, and the measured delay (the Mac uses an estimate).
-- Analog UI wiring: `GogglesAnalog` holds the channel, package store, runner, coexist rules and panel state machine; what runs on the goggles is still the downloaded `analog_cli.py` package, and the Mac/Windows windows do not yet wire the `GogglesAnalog` panel UI.
+- Analog on goggles: `GogglesAnalog` is wired into the Mac SwiftUI app, `goggles-link` CLI, and the Windows SwiftCrossUI window; what runs on the goggles is still the signed downloaded `analog_cli.py` package, and none of the Swift analog flows has been live-verified on physical goggles yet.
 - Goggles 2 and Integra: nobody here has them, and their packets must not go out untested. The Python does them.
 - N3, Linux, and the x264 encoder (the Mac and Windows encode on the graphics card).
 

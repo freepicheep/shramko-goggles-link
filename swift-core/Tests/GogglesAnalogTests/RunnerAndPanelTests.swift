@@ -465,4 +465,127 @@ struct PanelControllerTests {
         let ctx = fx.controller.reportContext()
         #expect(ctx.runLog.isEmpty)
     }
+
+    @Test func updateFlowWaitsForPowerCycleInstallsNewerAndSupportsCancel() throws {
+        let dir = try makeTempDir("update-cycle")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        var zb1 = ZipBuilder()
+        zb1.add("pkg/", extAttr: 0o040755 << 16)
+        zb1.add("pkg/analog_cli.py", data: Data("print('v1')\n".utf8))
+        let zip1 = zb1.build(), sha1 = sha256Hex(zip1)
+
+        var zb2 = ZipBuilder()
+        zb2.add("pkg/", extAttr: 0o040755 << 16)
+        zb2.add("pkg/analog_cli.py", data: Data("print('v2')\n".utf8))
+        let zip2 = zb2.build(), sha2 = sha256Hex(zip2)
+
+        let cv1 = ChannelVersion(
+            version: "v0.5.1-alpha", status: "old", modes: ["temporary", "permanent"],
+            zipURL: "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.1-alpha/p1.zip",
+            zipSize: Int64(zip1.count), zipSHA256: sha1,
+            entry: ChannelEntryRef(kind: "python", path: "pkg/analog_cli.py", protocol: "menu-cli/1"),
+            headline: "old", statusText: "", limits: [], use: [], reason: "", changes: [:],
+            colour: true, notesURL: nil, minGGLVersion: "1.7.1", adbVersion: "37.0.3-16887417",
+            writes: ["/vendor/tinkerglass/"], needsChannel: false
+        )
+        let cv2 = ChannelVersion(
+            version: "v0.5.2-alpha", status: "recommended", modes: ["temporary", "permanent"],
+            zipURL: "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.2-alpha/p2.zip",
+            zipSize: Int64(zip2.count), zipSHA256: sha2,
+            entry: ChannelEntryRef(kind: "python", path: "pkg/analog_cli.py", protocol: "menu-cli/1"),
+            headline: "new", statusText: "", limits: [], use: [], reason: "", changes: [:],
+            colour: true, notesURL: nil, minGGLVersion: "1.7.1", adbVersion: "37.0.3-16887417",
+            writes: ["/vendor/tinkerglass/"], needsChannel: false
+        )
+        let fw = ChannelFirmware(key: "e3t_zv902/38460", name: "01.00.1600", device: "e3t_zv902",
+                                 incremental: "38460", versions: [cv2, cv1])
+        let validated = ValidatedChannel(contract: 1, serial: 3, published: "2026-12-19T00:00:00Z",
+                                         questions: [], firmwares: [fw.key: fw], signer: "mainpc-2026-12", withdrawn: [])
+        let view = ChannelView(source: .online, channel: validated, problem: nil,
+                               validatedAt: 1_766_000_000, now: 1_766_000_100,
+                               gglVersion: "1.7.1", adbVersion: "37.0.3-16887417")
+
+        let pkgStore = PackageStore(baseDirectory: dir.appendingPathComponent("packages")) { url, _, _, onChunk in
+            try onChunk(url.contains("p1.zip") ? zip1 : zip2)
+        }
+        let oldOffer = ChannelOffer(version: cv1, key: fw.key, needsNewerProgram: false, canDownload: true,
+                                    protocolOK: true, whyNot: [], runnable: true, cards: ["temporary", "permanent"])
+        try pkgStore.markInstalled(oldOffer, when: 100)
+
+        let adbBin = dir.appendingPathComponent("adb")
+        try Data("adb".utf8).write(to: adbBin)
+        let devState = Locked("on_at_power_on")
+        let verbsSeen = Locked<[String]>([])
+        let launcher = FakeLauncher { inv in
+            let verb = inv.arguments[1]
+            verbsSeen.with { $0.append(verb) }
+            let reply: String
+            switch verb {
+            case "status":
+                let st = devState.value
+                reply = cliReply(verb: "status", state: st, extra: [
+                    "stock_now": .bool(st == "not_installed"),
+                    "needs_power_cycle": .bool(st != "not_installed"),
+                    "ours": .bool(true),
+                ])
+            case "remove":
+                devState.value = "not_installed"
+                reply = cliReply(verb: "remove", state: "not_installed", extra: [
+                    "stock_now": .bool(true), "needs_power_cycle": .bool(false),
+                ])
+            case "install":
+                devState.value = "on_at_power_on"
+                reply = cliReply(verb: "install", state: "on_at_power_on", extra: [
+                    "result": .object(["wrote": .array([.string("/vendor/tinkerglass/tgd")])]),
+                ])
+            case "usb-off":
+                reply = cliReply(verb: "usb-off", state: "on_at_power_on", extra: [
+                    "tinkerglass_usb": .object(["now": .bool(false), "at_power_on": .bool(false)]),
+                ])
+            default:
+                reply = cliReply(verb: verb, state: devState.value)
+            }
+            writeDoneMarker(runDir: inv.workingDirectory, rc: 0, lastStdout: reply)
+            return FakeChildProcess(pid: 600, initialCode: 0)
+        }
+
+        let runner = AnalogRunner(base: dir, program: ["/fake"], lockPath: dir.appendingPathComponent("lock"),
+                                  launcher: launcher, startTime: { _ in 1 }, power: FakePowerBlock(), pollSeconds: 0.01)
+        let adb = FakeADB()
+        let g3Entry = AnalogUSBCensusEntry(key: "K1", busName: "Goggles3-UNIT001", code: "zv902",
+                                           verdict: "zv902", tinkerglass: false, g3: true, adb: true)
+        let usb = Locked<[AnalogUSBCensusEntry]>([g3Entry])
+        let deps = AnalogController.Dependencies(
+            usbCensus: { usb.value }, adbPath: adbBin, adbFactory: { _ in adb },
+            adbVersion: { _ in "37.0.3-16887417" }, reach: { _, _ in },
+            channel: { view }, cliADB: { p, _ in p }, pollSeconds: 0.02
+        )
+        let controller = AnalogController(runner: runner, packages: pkgStore, dependencies: deps)
+
+        // Check sees v0.5.1 installed with v0.5.2 available -> row "update"
+        let checked = controller.check()
+        #expect(checked.ok)
+        #expect(checked.snapshot?.row.row == "update")
+
+        // Start update -> remove completes -> enters .powerCycle waiting for USB unplug/replug
+        let upd = controller.update(consent: true)
+        #expect(upd.ok)
+        let d1 = Date(timeIntervalSinceNow: 5)
+        while controller.snapshot().state != .powerCycle && Date() < d1 { Thread.sleep(forTimeInterval: 0.02) }
+        #expect(controller.snapshot().state == .powerCycle)
+
+        // Simulate goggles power-off then power-on
+        usb.value = []
+        Thread.sleep(forTimeInterval: 0.06)
+        usb.value = [g3Entry]
+
+        // Controller automatically installs v0.5.2 and chains usb-off -> .installed
+        let d2 = Date(timeIntervalSinceNow: 5)
+        while controller.snapshot().state != .installed && Date() < d2 { Thread.sleep(forTimeInterval: 0.02) }
+        #expect(controller.snapshot().state == .installed)
+        #expect(verbsSeen.value.contains("remove"))
+        #expect(verbsSeen.value.contains("install"))
+        #expect(verbsSeen.value.contains("usb-off"))
+    }
 }

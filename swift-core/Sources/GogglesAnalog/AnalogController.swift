@@ -28,6 +28,22 @@ public struct AnalogNews: Equatable, Sendable {
     public let fwName: String?
     public let source: ChannelSource?
     public let date: String
+
+    public init(
+        version: String, headline: String? = nil, statusText: String? = nil, limits: [String] = [],
+        notesURL: String? = nil, colour: Bool? = nil, fwName: String? = nil,
+        source: ChannelSource? = nil, date: String = ""
+    ) {
+        self.version = version
+        self.headline = headline
+        self.statusText = statusText
+        self.limits = limits
+        self.notesURL = notesURL
+        self.colour = colour
+        self.fwName = fwName
+        self.source = source
+        self.date = date
+    }
 }
 
 public struct AnalogSnapshot: Equatable, Sendable {
@@ -40,6 +56,22 @@ public struct AnalogSnapshot: Equatable, Sendable {
     public let news: AnalogNews?
     public let read: PanelRead?
     public let goggles: String?
+
+    public init(
+        state: AnalogPanelState, stillWorking: Bool = false, step: [String: JSONValue]? = nil,
+        lastCode: String? = nil, last: RunFacts? = nil, row: RowDecision,
+        news: AnalogNews? = nil, read: PanelRead? = nil, goggles: String? = nil
+    ) {
+        self.state = state
+        self.stillWorking = stillWorking
+        self.step = step
+        self.lastCode = lastCode
+        self.last = last
+        self.row = row
+        self.news = news
+        self.read = read
+        self.goggles = goggles
+    }
 }
 
 public struct AnalogAnswer: Equatable, Sendable {

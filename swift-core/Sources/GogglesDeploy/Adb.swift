@@ -117,6 +117,26 @@ public final class Adb: GogglesADB {
         tie.value = old
     }
 
+    // MARK: - Direct queries for GogglesAnalog
+
+    /// Raw rows of `adb devices -l` (asks the adb server only; never talks to a device).
+    public func listDevices() throws(Interrupted) -> [(serial: String, state: String, description: String)] {
+        let result = try execute(["devices", "-l"], timeout: 30)
+        return result.output.lines.dropFirst().compactMap(AdbDevice.init(row:)).map {
+            ($0.serial, $0.state, $0.description)
+        }
+    }
+
+    /// Output of `adb version`.
+    public func versionOutput() throws(Interrupted) -> String {
+        try execute(["version"], timeout: 20).output
+    }
+
+    /// Pins every subsequent shell command to this exact serial and transport id.
+    public func pin(serial: String, transport: String) {
+        tie.value = Tie(serial: serial, transport: transport)
+    }
+
     // MARK: - Commands
 
     public func run(_ command: String, timeout: Double) throws(Interrupted) -> String {

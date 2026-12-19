@@ -744,29 +744,7 @@ public final class ChannelStore: @unchecked Sendable {
     }
 
     private static func defaultFetch(_ urlString: String, timeout: Double) throws -> Data {
-        guard let url = URL(string: urlString) else { throw URLError(.badURL) }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        request.httpMethod = "GET"
-        let semaphore = DispatchSemaphore(value: 0)
-        final class Box: @unchecked Sendable { var result: Result<Data, Error>? }
-        let box = Box()
-        let task = URLSession.shared.dataTask(with: request) { data, response, error in
-            defer { semaphore.signal() }
-            if let error {
-                box.result = .failure(error)
-                return
-            }
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                box.result = .failure(URLError(.badServerResponse))
-                return
-            }
-            box.result = .success(data ?? Data())
-        }
-        task.resume()
-        _ = semaphore.wait(timeout: .now() + timeout + 1)
-        if let result = box.result { return try result.get() }
-        task.cancel()
-        throw URLError(.timedOut)
+        try StreamingHTTP.fetch(url: urlString, timeout: timeout, maxBytes: Int64(AnalogChannelConstants.maxFile) + 1)
     }
 }
 

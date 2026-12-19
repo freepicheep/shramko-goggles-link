@@ -6,8 +6,13 @@ No goggles, no network, no adb. Run it again after a change to gui/analog*.py or
 tests/test_swift_core_golden.py fails while the committed files are out of date.
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
+import base64
+import hashlib
+import io
 import json
+import random
 import sys
+import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -148,6 +153,20 @@ def channel_cases():
             'date': view.date, 'offers': offers,
         })
 
+    # Real zlib-deflated ZIP archive (exercises fixed Huffman BTYPE=01 and dynamic Huffman BTYPE=10)
+    zbuf = io.BytesIO()
+    rng = random.Random(2026)
+    small_py = b'#!/usr/bin/env python3\nprint("analog_cli fixed huffman ok")\n'
+    large_blob = (b'SHRAMKO-ANALOG-FPV-FRAME-HEADER-0123456789\n' * 300
+                  + bytes(rng.getrandbits(8) for _ in range(4096))
+                  + b'END-OF-DYNAMIC-HUFFMAN-STREAM\n' * 120)
+    with zipfile.ZipFile(zbuf, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, content in [('pkg/analog_cli.py', small_py), ('pkg/payload.bin', large_blob)]:
+            zi = zipfile.ZipInfo(name, date_time=(2026, 12, 19, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zf.writestr(zi, content)
+    zip_bytes = zbuf.getvalue()
+
     return {
         'write_allowed': [[p, ch.write_allowed(p)] for p in write_paths],
         'tmp_folder_ok': [[e, ch.tmp_folder_ok(e)] for e in tmp_entries],
@@ -158,6 +177,14 @@ def channel_cases():
         'model_is_goggles3': [[e, ch.model_is_goggles3(e)] for e in model_entries],
         'start_problems': [[v, a, ch.start_problems(v, a)] for v, a in start_cases],
         'channels': channels,
+        'deflated_zip': {
+            'b64': base64.b64encode(zip_bytes).decode('ascii'),
+            'size': len(zip_bytes),
+            'sha256': hashlib.sha256(zip_bytes).hexdigest(),
+            'entry_sha256': hashlib.sha256(small_py).hexdigest(),
+            'payload_sha256': hashlib.sha256(large_blob).hexdigest(),
+            'payload_len': len(large_blob),
+        },
     }
 
 

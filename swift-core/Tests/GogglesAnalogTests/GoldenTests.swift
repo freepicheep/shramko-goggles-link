@@ -174,6 +174,28 @@ struct ChannelGoldenTests {
             }
         }
     }
+
+    @Test func realZlibDeflatedZipChecksAndExtractsByteForByte() throws {
+        let dz = try #require(doc["deflated_zip"]?.objectValue)
+        let b64 = try #require(dz["b64"]?.stringValue)
+        let zipData = try #require(Data(base64Encoded: b64))
+        let size = try #require(dz["size"]?.intValue)
+        #expect(Int64(zipData.count) == size)
+        #expect(sha256Hex(zipData) == dz["sha256"]?.stringValue)
+
+        let entries = try ZipArchive.check(data: zipData, size: size, entryPath: "pkg/analog_cli.py")
+        #expect(entries.count == 2)
+        #expect(entries.allSatisfy { $0.compressionMethod == 8 })
+
+        let entryObj = try #require(entries.first { $0.relativePath == "pkg/analog_cli.py" })
+        let payloadObj = try #require(entries.first { $0.relativePath == "pkg/payload.bin" })
+        let entryRaw = try ZipArchive.extract(entryObj, from: zipData)
+        let payloadRaw = try ZipArchive.extract(payloadObj, from: zipData)
+
+        #expect(sha256Hex(entryRaw) == dz["entry_sha256"]?.stringValue)
+        #expect(sha256Hex(payloadRaw) == dz["payload_sha256"]?.stringValue)
+        #expect(Int64(payloadRaw.count) == dz["payload_len"]?.intValue)
+    }
 }
 
 @Suite("Coexist rules (tg_coexist.py), as the Python decides them")
