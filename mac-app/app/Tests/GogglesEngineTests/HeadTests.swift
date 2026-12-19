@@ -141,15 +141,15 @@ struct HeadFeedTests {
     private func pose(_ n: Int, yaw: Float) -> Eyepiece.Pose { .init(time: UInt64(n) * 10_000, yaw: yaw, pitch: 0, roll: 0) }
 
     @Test func steadyAndFresh() async throws {
-        let watcher = Watcher(), feed = HeadFeed(watcher, predictMilliseconds: 0), shown = Locked(0)
-        feed.start(fps: 50, show: { _ in shown.with { $0 += 1 } }, fail: { Issue.record("\($0)") })
+        let watcher = Watcher(), feed = HeadFeed(watcher, predictMilliseconds: 0), shown = Locked(0), times = Locked<[Date]>([])
+        feed.start(fps: 50, show: { _ in shown.with { $0 += 1 }; times.with { $0.append(Date()) } }, fail: { Issue.record("\($0)") })
         // Counted from the first picture: the graphics card's set-up takes its time on some computers.
         for _ in 0..<500 where shown.value == 0 { try await Task.sleep(for: .milliseconds(10)) }
         let first = shown.value, start = Date()
         try await Task.sleep(for: .seconds(1))
         let without = shown.value, began = Date()       // no pose yet: straight ahead, at the full rate
         let rateWithout = Double(without - first) / began.timeIntervalSince(start)
-        #expect((40...53).contains(rateWithout), "\(rateWithout)")
+        #expect((40...53).contains(rateWithout), "\(rateWithout); gaps in ms: \(zip(times.value, times.value.dropFirst()).map { Int($1.timeIntervalSince($0) * 1000) })")
         #expect(watcher.heads.value.allSatisfy { $0.0 == HeadAngles() && !$0.1 })
         for n in 1...50 {
             feed.turn(pose(n, yaw: Float(100 + n)))
