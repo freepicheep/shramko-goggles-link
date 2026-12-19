@@ -69,6 +69,11 @@ public enum Eyepiece {
         public let time: UInt64
         public let yaw, pitch, roll: Float
         public let active, source: UInt8
+
+        public init(time: UInt64, yaw: Float, pitch: Float, roll: Float, active: UInt8 = 1, source: UInt8 = 0) {
+            (self.time, self.yaw, self.pitch, self.roll) = (time, yaw, pitch, roll)
+            (self.active, self.source) = (active, source)
+        }
     }
 
     /// One shown picture. `received` and `shown` are microseconds on the goggles' clock.

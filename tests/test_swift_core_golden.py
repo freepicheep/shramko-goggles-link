@@ -32,6 +32,11 @@ def test_recordings_are_current(name, folder):
             '%s is out of date: run python3 tests/swift_core/%s.py' % (file, name)
 
 
+def test_view_recordings_are_current():
+    pytest.importorskip('numpy')        # world_screen.py counts with it
+    test_recordings_are_current('golden_view', 'swift-core/Tests/GogglesViewTests')
+
+
 def test_few_files_reach_the_goggles():
     """USB, adb and the receiver's connection. Everything else goes through them, so a review knows where to look."""
     def files(folder, pattern):

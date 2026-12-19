@@ -29,6 +29,8 @@ public struct SessionProblem: Error, Equatable, Sendable {
         case deployRefused = "deploy_refused"
         case encodeFailed = "encode_failed"
         case windowClosed = "window_closed"
+        /// The chosen file is not a film that can be shown all around.
+        case filmRefused = "film_refused"
         case pictureStopped = "picture_stopped"
         case gogglesLost = "goggles_lost"
         case tinkerglass

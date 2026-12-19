@@ -10,6 +10,7 @@ Python in `orchestrator/` and `eyepiece-pc/`, and its rules are the ones that co
 | `GogglesUSB` | chooses the goggles, asks who they are, switches service mode on; Windows' drivers | `goggles_usb.py`, `winpnp.py` |
 | `GogglesDeploy` | adb, the receiver's installation, its safety checks and the checked stop | `deploy_goggles3.py`, `tg_coexist.py` |
 | `GogglesStream` | keeps the picture going: late pictures, heat, still pictures, lost connections | `eyepiece_pc.py` |
+| `GogglesView` | where the head looks and what it sees there: 360° films, a screen fixed in space | `vr360/`, `world_screen.py` |
 | `GogglesSession` | one whole run, reported as typed events | `service_mode.py`, `deadman.py`, `gl_session.py` |
 
 Everything that reaches the goggles is here: USB in `MacUSB.swift` and `WindowsUSB.swift` (with `CWindowsUSB.c` under it, and
@@ -51,9 +52,15 @@ firmware, Intel Macs.
 
 - A Stop cannot cut short the checked stop at the end of an uninstall.
 - The bitrate chosen in the Mac app is used (at most 60 Mbit/s); the Python replaces it with its own plan.
+- A screen fixed in space uses the steadier prediction of the 360° player, and has no place of its own besides size and curve.
 - When a late picture breaks the chain, the encoder is asked for a key picture at once.
 
 ## Not here
 
-360° video, analog, Goggles 2, Integra and N3, and the x264 encoder. Where the analog is installed on the goggles,
+- 360° films and the screen fixed in space are drawn on the Mac only; neither has been seen in goggles yet.
+- Analog: what runs on the goggles is a program of its own (`analog_cli.py`), downloaded and started by the Python window.
+- Goggles 2 and Integra: nobody here has them, and their packets must not go out untested. The Python does them.
+- N3, Linux, and the x264 encoder (the Mac and Windows encode on the graphics card).
+
+Where the analog is installed on the goggles,
 or might be, nothing is written to them.

@@ -93,7 +93,7 @@ public struct Advice: Equatable, Sendable {
         case .windowClosed: Advice("The window you chose was closed", "Choose another one and connect again.")
         case .uninstallFailed:
             Advice("The receiver was not removed", "Switch the goggles off and on, then try to remove it again.")
-        case .badOptions, .internal:
+        case .badOptions, .filmRefused, .internal:
             Advice("Something went wrong", "The log says more. If the goggles do not show their own screen, switch them off and on.")
         }
     }

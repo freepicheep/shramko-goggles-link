@@ -21,6 +21,7 @@ let package = Package(
         .library(name: "GogglesDeploy", targets: ["GogglesDeploy"]),
         .library(name: "GogglesStream", targets: ["GogglesStream"]),
         .library(name: "GogglesSession", targets: ["GogglesSession"]),
+        .library(name: "GogglesView", targets: ["GogglesView"]),
     ],
     dependencies: packages,
     targets: [
@@ -41,6 +42,8 @@ let package = Package(
         .target(name: "GogglesStream", dependencies: ["GogglesProtocol"]),
         // One whole run: goggles on USB, service mode, receiver, picture, checked stop.
         .target(name: "GogglesSession", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream"]),
+        // Where the head looks, and what it sees there: 360° films and a screen fixed in space.
+        .target(name: "GogglesView", dependencies: ["GogglesProtocol"]),
         // Simulated goggles for several test targets.
         .target(name: "TestSupport", dependencies: ["GogglesProtocol", "GogglesDeploy", "GogglesStream"],
                 path: "Tests/TestSupport"),
@@ -56,6 +59,7 @@ let package = Package(
         .testTarget(name: "GogglesSessionTests",
                     dependencies: ["GogglesSession", "GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream",
                                    "TestSupport"]),
+        .testTarget(name: "GogglesViewTests", dependencies: ["GogglesView", "GogglesProtocol"], resources: [.copy("Golden")]),
     ],
     swiftLanguageModes: [.v6]
 )
