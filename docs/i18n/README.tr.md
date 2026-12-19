@@ -22,7 +22,7 @@ Program gözlüğün kendi servis modunu kullanır ve içine küçük bir alıc�
 
 > **Durum (v1.4.0):** **DJI Goggles 3** üzerinde canlı olarak çalışmaktadır (1.4.0 kurulum dosyası ile bir cihazda, 01.00.1400 donanım yazılımında doğrulandı) — PC monitörü USB üzerinden gözlüğün içinde 1080p, 50 veya 100 fps olarak (60 sn'lik testte saniyede 99 kare gönderildi; ön planda simülatör açıkken 40-50 kare alındı) ve kafa takibi ile görünür. **DJI Goggles Integra** 1.6.1 sürümünden beri desteklenmektedir (yalnızca görüntü, kafa takibi yok); **Goggles 2** ise **deneyseldir**. Yalnızca **Windows 10/11 64-bit** gerektirir: herhangi bir ekran kartı (NVIDIA, AMD veya Intel donanımsal kodlama yapar, aksi halde işlemci yapar) ve **DJI yazılımı gerektirmez**. İndirme dosyası sürüm adıyla adlandırılmış tek bir dosyadır: `ShramkoGogglesLink-Setup-1.4.0.exe`. Ayrıntılar [docs/STATUS.md](../STATUS.md) dosyasında.
 
-> **🍎 macOS (resmi olmayan port):** Artık bir macOS sürümü de mevcut — Apple'ın donanımsal kodlayıcısını kullanarak Mac ekranınızı ~100 fps / 1080p ve kafa takibi ile DJI Goggles 3'e yansıtın. Kurulum ve kullanım **[mac/README.md](../../mac/README.md)** dosyasında yer almaktadır. Apple Silicon (M1 Pro), macOS 15+, Goggles 3 donanım yazılımı 01.00.1600 üzerinde test edildi.
+> **🍎 macOS (resmi olmayan port):** Artık bir macOS sürümü de mevcut — Apple'ın donanımsal kodlayıcısını kullanarak Mac ekranınızı ~100 fps / 1080p ve kafa takibi ile DJI Goggles 3'e yansıtın. Kurulum ve kullanım **[mac/README.md](../../mac-app/README.md)** dosyasında yer almaktadır. Apple Silicon (M1 Pro), macOS 15+, Goggles 3 donanım yazılımı 01.00.1600 üzerinde test edildi.
 
 ---
 

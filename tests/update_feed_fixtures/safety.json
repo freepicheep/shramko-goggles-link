@@ -1,3 +1,0 @@
-{"schema": 1, "serial": 13, "latest": "1.3.3", "date": "2026-12-22", "safety": true,
- "fixed": ["The goggles go back to their stock state when the cable is pulled during the start"],
- "rollout_percent": 100}

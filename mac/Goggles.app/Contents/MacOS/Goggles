@@ -1,3 +1,0 @@
-#!/bin/bash
-REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
-exec "$REPO/.venv-gui/bin/python" "$REPO/mac/menubar_app.py" >> /tmp/goggles-menubar.log 2>&1

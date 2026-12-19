@@ -17,7 +17,7 @@ b298f831cd203aa6daa395a63eaf4b6a45602c54f0b00b8322e5a6f2299550cc  goggles-mods/d
 
 # Signature of the built-in analog channel (serial 2) and its test copy: 64-byte Ed25519 signature of the
 # identical channel JSON, verified by gui/analog_channel.check_bytes against the pinned key (lead 38, 14.12.2026)
-88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  gui/analog_channel_builtin.json.sig
+88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  assets/analog_channel_builtin.json.sig
 88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  tests/fixtures/analog/channel_serial2.json.sig
 
 # jonkers71's Mac player and recorder tests (#357 #370 #377): four x264 clips, 176x144 High, 48-180 frames,

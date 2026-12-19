@@ -15,7 +15,7 @@ goggles-link restore-usb           # give the goggles' USB link back to DJI Assi
 goggles-link analog status         # Analog FPV gate and signed channel actions (alpha)
 ```
 
-It uses [swift-core](../swift-core/README.md) for everything on the goggles and
+It uses [core](../core/README.md) for everything on the goggles and
 [sgl-capture-win.exe](../windows-native/README.md) for the picture. Each `run` and `uninstall` is also written to
 `%LOCALAPPDATA%\ShramkoGogglesLink\logs\goggles-link-swift.log`.
 

@@ -22,7 +22,7 @@ Le programme utilise le mode service des lunettes elles-mêmes et y installe un 
 
 > **État (v1.3.2) :** fonctionnement vérifié **en conditions réelles sur les DJI Goggles 3** — l'écran du PC s'affiche dans les lunettes par USB à ~100 fps, en 1080p, avec un suivi de tête à 100 Hz. Les **DJI Goggles Integra** sont prises en charge depuis la version 1.6.1 (image seulement, sans suivi de tête) ; les **Goggles 2** restent **expérimentales**. Nécessite seulement **Windows 10/11 64 bits** : n'importe quelle carte graphique (NVIDIA, AMD ou Intel encodent en matériel, sinon c'est le processeur qui s'en charge) et **aucun logiciel DJI**. Le téléchargement est un seul fichier nommé avec sa version, `ShramkoGogglesLink-Setup-1.3.1.exe`. Détails dans [docs/STATUS.md](../STATUS.md).
 
-> **🍎 macOS (portage non officiel) :** il existe maintenant une version macOS — affichez l'écran de votre Mac dans les DJI Goggles 3 grâce à l'encodeur matériel d'Apple, à ~100 fps / 1080p avec suivi de tête. L'installation et l'utilisation sont décrites dans **[mac/README.md](../../mac/README.md)**. Testé sur Apple Silicon (M1 Pro), macOS 15+, firmware des Goggles 3 01.00.1600.
+> **🍎 macOS (portage non officiel) :** il existe maintenant une version macOS — affichez l'écran de votre Mac dans les DJI Goggles 3 grâce à l'encodeur matériel d'Apple, à ~100 fps / 1080p avec suivi de tête. L'installation et l'utilisation sont décrites dans **[mac/README.md](../../mac-app/README.md)**. Testé sur Apple Silicon (M1 Pro), macOS 15+, firmware des Goggles 3 01.00.1600.
 
 ---
 

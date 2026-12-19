@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CORE="$(cd "$ROOT/.." && pwd)"
 APP_NAME="Shramko Goggles Link"
 BUNDLE_ID="org.shramko.goggleslink"
-VERSION="$(sed -n "s/^__version__ = '\([0-9.]*\)'$/\1/p" "$CORE/shramko_goggles_link.py")"
+VERSION="$(tr -d ' \t\r\n' < "$CORE/VERSION")"
 COMMIT="${SHRAMKO_COMMIT:-$(git -C "$CORE" rev-parse --short=7 HEAD 2>/dev/null || echo local)}"
 FINAL_APP="$ROOT/dist/$APP_NAME.app"
 APP="$ROOT/build/stage/$APP_NAME.app"     # assembled here; moved to dist/ only after every check passed
@@ -31,7 +31,7 @@ for option in "$@"; do
     *) die "unknown option: $option" ;;
   esac
 done
-[ -n "$VERSION" ] || die "no __version__ in $CORE/shramko_goggles_link.py"
+[ -n "$VERSION" ] || die "no version in $CORE/VERSION"
 
 DEPS="${SHRAMKO_MAC_DEPS:-}"
 if [ -n "$DEPS" ]; then
@@ -48,7 +48,7 @@ say "Localization: German translation is complete"
 
 if [ "$TESTS" = 1 ]; then
   say "Tests"
-  (cd "$CORE/swift-core" && swift test 2>&1 | tail -1)
+  (cd "$CORE/core" && swift test 2>&1 | tail -1)
   (cd "$ROOT/app" && swift test 2>&1 | tail -1)
 fi
 
@@ -56,7 +56,7 @@ say "Swift build (release)"
 # The compiler writes source paths into the programs (for #file and the debugger). Mapped to ".",
 # the build Mac's folders and account name stay out of what is published.
 SWIFT_FLAGS=(-c release -Xswiftc -file-prefix-map -Xswiftc "$ROOT=."
-             -Xswiftc -file-prefix-map -Xswiftc "$CORE/swift-core=swift-core")
+             -Xswiftc -file-prefix-map -Xswiftc "$CORE/core=core")
 (cd "$ROOT/app" && swift build "${SWIFT_FLAGS[@]}" 2>&1 | tail -1)
 BINARY="$(cd "$ROOT/app" && swift build "${SWIFT_FLAGS[@]}" --show-bin-path)/GogglesLink"
 HELPER=gl-engine
@@ -103,8 +103,8 @@ else
 fi
 
 cp "$ROOT/app/Resources/AppIcon.icns" "$RES/AppIcon.icns"     # drawn by scripts/make_icon.swift
-cp "$CORE/gui/ui/community/snapshot.json" "$RES/community.json"     # the people; the window shows them
-cp "$CORE/gui/analog_channel_builtin.json" "$CORE/gui/analog_channel_builtin.json.sig" "$RES/"     # signed built-in analog channel floor
+cp "$CORE/assets/community.json" "$RES/community.json"     # the people; the window shows them
+cp "$CORE/assets/analog_channel_builtin.json" "$CORE/assets/analog_channel_builtin.json.sig" "$RES/"     # signed built-in analog channel floor
 cp -R "$ROOT/app/Resources/en.lproj" "$ROOT/app/Resources/de.lproj" "$RES/"   # English source, German translation
 cp "$ROOT/LICENSE" "$RES/LICENSE"
 

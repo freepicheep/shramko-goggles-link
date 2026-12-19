@@ -1,22 +1,26 @@
-# The Windows program in Swift (windows-app/) and the core under it (swift-core/): build and test on GitHub's windows-2022
+# The Windows program in Swift (windows-app/) and the core under it (core/): build and test on GitHub's windows-2022
 # runner, with the capture helper beside it. Nothing here has goggles: the last step only looks for them.
 # Nothing is published or released; the artifact is for a tester, by run id.
-# Swift comes from swift.org through compnerd/gha-setup-swift, pinned by the SHA of its tag's commit, as in ci.yml.
+# Swift comes from swift.org through compnerd/gha-setup-swift, pinned by the SHA of its tag's commit.
 name: windows-swift
 
 on:
   push:
     branches: [main]
     paths:
-      - 'swift-core/**'
+      - 'core/**'
       - 'windows-app/**'
       - 'windows-native/**'
+      - 'assets/**'
+      - 'VERSION'
       - '.github/workflows/windows-swift.yml'
   pull_request:
     paths:
-      - 'swift-core/**'
+      - 'core/**'
       - 'windows-app/**'
       - 'windows-native/**'
+      - 'assets/**'
+      - 'VERSION'
       - '.github/workflows/windows-swift.yml'
   workflow_dispatch:
 
@@ -40,13 +44,13 @@ jobs:
           source: swift.org
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
-      - name: swift test of swift-core/
+      - name: swift test of core/
         shell: pwsh
-        working-directory: swift-core
+        working-directory: core
         run: |
           swift --version
           swift test
-          if ($LASTEXITCODE) { throw "swift-core: exit code $LASTEXITCODE" }
+          if ($LASTEXITCODE) { throw "core: exit code $LASTEXITCODE" }
       # Goes on after a failure: one run then tells everything that is wrong.
       - name: swift test of windows-app/, then a release build
         if: ${{ !cancelled() }}
@@ -64,7 +68,7 @@ jobs:
         run: |
           swift build --package-path windows-app/ui -c release
           if ($LASTEXITCODE) { throw "window: exit code $LASTEXITCODE" }
-      - name: The program with the capture helper and the receiver's files
+      - name: The program with the capture helper, assets, and the receiver's files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path out\goggles-mods | Out-Null
@@ -72,6 +76,8 @@ jobs:
           if ($LASTEXITCODE) { throw "capture helper: exit code $LASTEXITCODE" }
           $bin = swift build --package-path windows-app -c release --static-swift-stdlib --show-bin-path
           Copy-Item "$bin\goggles-link.exe" out\
+          Copy-Item assets\analog_channel_builtin.json out\
+          Copy-Item assets\analog_channel_builtin.json.sig out\
           Copy-Item -Recurse goggles-mods\dist out\goggles-mods\dist
           Copy-Item LICENSE out\
       - name: It starts, and finds no goggles

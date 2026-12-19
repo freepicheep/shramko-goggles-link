@@ -1,9 +1,0 @@
-picture confirmed: ddagrab + h264_nvenc at 100 fps
-send  38.0 fps avg |   3.0 Mbit/s | keys 2 | late-dropped 0 | shown 113 dropped 0 decode 3368us | measuring clock (3/20) | send 38.0 fps | lat p50 3.3 p95 263.6 ms | shown 37.7 fps | paused False | health unknown
-web360: press play
-web360: deovr 360 player found; head tracking on (3840p, view 70 deg). keys in the browser: Z narrower, X wider, G 1:1, R centre, B full screen
-web360: deovr 3840p | view 70 | yaw 0 pitch -22 | pose 64 Hz | draw p95 49 ms
-360: Holiday Anna 2026.mp4 0:12/4:30 | yaw 3 pitch -10 | fov 90 | send  39.0 fps avg |  10.0 Mbit/s | keys 20 | late-dropped 0 | shown 1200 dropped 0 decode 3000us | send->push p95 9 ms (+ up to ~30 ms panel, not measured) | send 39.7 fps | lat p50 3.1 p95 5.0 ms | shown 40.0 fps | paused False | health unknown
-360: Holiday Anna 2026.mp4 0:40/4:30 paused | yaw 3 pitch -10 | fov 90 | send  39.0 fps avg |  10.0 Mbit/s | keys 40 | late-dropped 0 | shown 2400 dropped 0 decode 3000us | send->push p95 9 ms (+ up to ~30 ms panel, not measured) | send 39.7 fps | lat p50 3.1 p95 5.0 ms | shown 40.0 fps | paused False | health unknown
-web360: full screen closed; it stays off for this video (B in the browser: full screen again)
-The 360 session stopped 3 times in a row (last: no picture). Ending the session.

@@ -19,7 +19,7 @@ struct CommunityTests {
 
     /// The file the app ships: this repository's own.
     private static let snapshot = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("../../../../gui/ui/community/snapshot.json").standardizedFileURL
+        .appendingPathComponent("../../../../assets/community.json").standardizedFileURL
 
     @Test("The list of this repository is read: everybody has a name and a page on GitHub")
     func readsTheShippedList() throws {

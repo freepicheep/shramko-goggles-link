@@ -283,7 +283,7 @@ final class AppModel {
     private static func bundledCommunity() -> Community? {
         guard let resources = resourcesRoot() else { return nil }
         let folder = URL(fileURLWithPath: resources)
-        for path in ["community.json", "../assets/community.json", "../gui/ui/community/snapshot.json"] {
+        for path in ["community.json", "../assets/community.json"] {
             if let data = try? Data(contentsOf: folder.appendingPathComponent(path)),
                let community = Community.parse(data) {
                 return community
@@ -295,7 +295,7 @@ final class AppModel {
     private static func bundledAnalogChannel() -> URL? {
         guard let resources = resourcesRoot() else { return nil }
         let folder = URL(fileURLWithPath: resources)
-        for path in ["analog_channel_builtin.json", "../assets/analog_channel_builtin.json", "../gui/analog_channel_builtin.json"] {
+        for path in ["analog_channel_builtin.json", "../assets/analog_channel_builtin.json"] {
             let candidate = folder.appendingPathComponent(path)
             if FileManager.default.fileExists(atPath: candidate.path),
                FileManager.default.fileExists(atPath: candidate.path + ".sig") {

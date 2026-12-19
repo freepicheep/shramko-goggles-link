@@ -60,11 +60,11 @@ backend no-such-command > "$WORK/usage.txt" 2>&1 || code=$?      # refused befor
   || { cat "$WORK/usage.txt"; die "gl-engine does not answer (exit $code)"; }
 echo "ok  gl-engine answers; adb comes from the app"
 
-cmp -s "$RES/community.json" "$(dirname "$0")/../../gui/ui/community/snapshot.json" \
+cmp -s "$RES/community.json" "$(dirname "$0")/../../assets/community.json" \
   || die "the list of people in the app is not this repository's"
-cmp -s "$RES/analog_channel_builtin.json" "$(dirname "$0")/../../gui/analog_channel_builtin.json" \
+cmp -s "$RES/analog_channel_builtin.json" "$(dirname "$0")/../../assets/analog_channel_builtin.json" \
   || die "the built-in analog channel in the app is not this repository's"
-cmp -s "$RES/analog_channel_builtin.json.sig" "$(dirname "$0")/../../gui/analog_channel_builtin.json.sig" \
+cmp -s "$RES/analog_channel_builtin.json.sig" "$(dirname "$0")/../../assets/analog_channel_builtin.json.sig" \
   || die "the built-in analog channel signature in the app is not this repository's"
 echo "ok  community list and signed built-in analog channel are in the app"
 

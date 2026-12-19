@@ -55,7 +55,7 @@ public struct Places: Sendable {
             .first { isFile($0.appendingPathComponent("SHA256SUMS.txt")) }
     }
 
-    /// Bundled signed Analog FPV channel file shipped with the program or in `gui/` of the checkout.
+    /// Bundled signed Analog FPV channel file shipped with the program or in `assets/` of the checkout.
     public var builtinAnalogChannel: URL? {
         func hasSignedPair(_ url: URL) -> Bool {
             isFile(url) && isFile(URL(fileURLWithPath: url.path + ".sig"))
@@ -66,7 +66,6 @@ public struct Places: Sendable {
         }
         let candidates = [folders[0].appendingPathComponent("analog_channel_builtin.json")]
             + folders.map { $0.appendingPathComponent("assets/analog_channel_builtin.json") }
-            + folders.map { $0.appendingPathComponent("gui/analog_channel_builtin.json") }
         return candidates.first(where: hasSignedPair)
     }
 }

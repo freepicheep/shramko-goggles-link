@@ -22,7 +22,7 @@
 
 **State:** built and checked by our CI, without goggles. The author ran his version 1.2.0 (with our core 1.4.0) on
 Goggles 3 with firmware 01.00.1600. The app with the Swift helper ran once on real goggles: Goggles 3 with firmware
-01.00.1400 on an Apple silicon Mac, 2026-12-19, see [what was checked](../swift-core/README.md#checked-on-real-goggles).
+01.00.1400 on an Apple silicon Mac, 2026-12-19, see [what was checked](../core/README.md#checked-on-real-goggles).
 
 ## What it does
 
@@ -77,25 +77,21 @@ brew install --cask android-platform-tools
 mac-app/scripts/build_app.sh          # -> mac-app/dist/Shramko Goggles Link.app
 ```
 
-The app's helper is `gl-engine`, the Swift port of the core ([swift-core/](../swift-core/README.md)). The Python helper it
-replaces is still here: `brew install libusb`, then `build_app.sh --python-engine` builds the same app with Python, pyusb,
-ffmpeg and libusb inside.
+The app's helper is `gl-engine`, built from the Swift core ([core/](../core/README.md)) without Python, ffmpeg, or libusb.
 
-Our CI (job `app` of [macos.yml](../.github/workflows/macos.yml)) uses the pinned ffmpeg and adb of
-[packaging/macos](../packaging/macos/deps.lock) instead (`SHRAMKO_MAC_DEPS`) and checks the result with
+Our CI (job `app` of [macos.yml](../.github/workflows/macos.yml)) uses the pinned adb of
+[packaging/macos](../packaging/macos/deps.lock) (`SHRAMKO_MAC_DEPS`) and checks the result with
 `scripts/check_app.sh`.
 
 ```
 app/         Swift package: GogglesLinkCore (pure logic), GogglesLink (the window), gl-capture (screen capture),
-             GogglesEngine and gl-engine (the helper in Swift, see above)
-backend/     Python helper: drives our core (orchestrator/, eyepiece-pc/), one JSON event per line to the window
+             GogglesEngine and gl-engine (the helper in Swift)
 scripts/     build_app.sh, check_app.sh, check_localization.sh, release.sh (needs a Developer ID)
 ```
 
-The window never talks to the goggles itself: it starts the helper, and a stop is one SIGINT to it. The helper stops
-cleanly by itself when the window is gone. Tests: `cd app && swift test`, `cd backend/tests && python3 -m unittest`, and
-[tests/test_mac_app_contract.py](../tests/test_mac_app_contract.py), which fails when the app and the core stop fitting
-together.
+The window never talks to the goggles itself: it starts `gl-engine`, and a stop is one SIGINT to it. The helper stops
+cleanly by itself when the window is gone. Tests: `cd app && swift test`, `cd ../core && swift test`, and
+[scripts/check_swift_boundaries.py](../scripts/check_swift_boundaries.py).
 
 ## Credits
 

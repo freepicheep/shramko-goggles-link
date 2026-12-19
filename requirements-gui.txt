@@ -1,4 +1,0 @@
-# The program window (train GUI, --gui). Build Python only; the console version needs none of this.
-# pywebview uses the system web engine (WebView2 on Windows, via pythonnet). Version as goggles-bridge's app.
-# Stage A0 measures what it adds to the onefile and the cold start before any screen work.
-pywebview==6.2.1

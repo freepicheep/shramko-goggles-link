@@ -1,9 +1,0 @@
-Input #0, lavfi, from 'gfxcapture=monitor_idx=0:max_framerate=1000:width=1920:height=1080:resize_mode=scale_aspect:scale_mode=bicubic:capture_cursor=1':
-  Duration: N/A, start: 0.000000, bitrate: N/A
-  Stream #0:0: Video: wrapped_avframe, d3d11, 1920x1080 [SAR 1:1 DAR 16:9], 1k fps, 1k tbr, 10000k tbn
-Stream mapping:
-  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> h264 (h264_nvenc))
-[h264_nvenc @ 0000025dc4d4c1c0] OpenEncodeSessionEx failed: no encode device (1): (no details)
-[vost#0:0/h264_nvenc @ 0000025dc2a83600] [enc:h264_nvenc @ 0000025dc2a6c940] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.
-[vf#0:0 @ 0000025dc29a3f80] Error sending frames to consumers: No such file or directory
-Conversion failed!

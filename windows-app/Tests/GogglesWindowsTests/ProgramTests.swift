@@ -105,11 +105,11 @@ struct ProgramTests {
 
         try make("windows-native/sgl-capture-win.exe")
         try make("goggles-mods/dist/SHA256SUMS.txt")
-        try make("gui/analog_channel_builtin.json")
-        try make("gui/analog_channel_builtin.json.sig")
+        try make("assets/analog_channel_builtin.json")
+        try make("assets/analog_channel_builtin.json.sig")
         #expect(nothing.helper?.path.hasSuffix("windows-native/sgl-capture-win.exe") == true)
         #expect(nothing.receiver?.path.hasSuffix("goggles-mods/dist") == true)
-        #expect(nothing.builtinAnalogChannel?.path.hasSuffix("gui/analog_channel_builtin.json") == true)
+        #expect(nothing.builtinAnalogChannel?.path.hasSuffix("assets/analog_channel_builtin.json") == true)
 
         try make("windows-app/.build/release/sgl-capture-win.exe")
         try make("windows-app/.build/release/adb.exe")

@@ -5,37 +5,37 @@ import PackageDescription
 let package = Package(
     name: "GogglesLink",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../../swift-core")],
+    dependencies: [.package(path: "../../core")],
     targets: [
         // Pure logic: events, state, settings, tool lookup. No AppKit, fully unit-tested.
         .target(name: "GogglesLinkCore"),
         .executableTarget(name: "GogglesLink", dependencies: [
             "GogglesLinkCore",
-            .product(name: "GogglesAnalog", package: "swift-core"),
-            .product(name: "GogglesProtocol", package: "swift-core"),
-            .product(name: "GogglesUSB", package: "swift-core"),
+            .product(name: "GogglesAnalog", package: "core"),
+            .product(name: "GogglesProtocol", package: "core"),
+            .product(name: "GogglesUSB", package: "core"),
         ]),
-        // Screen capture helper the backend starts in place of ffmpeg (backend/gl_capture.py).
+        // Screen capture helper.
         .executableTarget(name: "gl-capture", dependencies: ["GogglesLinkCore"]),
-        // The goggles without Python, ffmpeg and libusb: what swift-core needs from macOS.
+        // The goggles without Python, ffmpeg and libusb: what core needs from macOS.
         .target(name: "GogglesEngine", dependencies: [
             "GogglesLinkCore",
-            .product(name: "GogglesProtocol", package: "swift-core"),
-            .product(name: "GogglesUSB", package: "swift-core"),
-            .product(name: "GogglesDeploy", package: "swift-core"),
-            .product(name: "GogglesStream", package: "swift-core"),
-            .product(name: "GogglesSession", package: "swift-core"),
-            .product(name: "GogglesView", package: "swift-core"),
+            .product(name: "GogglesProtocol", package: "core"),
+            .product(name: "GogglesUSB", package: "core"),
+            .product(name: "GogglesDeploy", package: "core"),
+            .product(name: "GogglesStream", package: "core"),
+            .product(name: "GogglesSession", package: "core"),
+            .product(name: "GogglesView", package: "core"),
         ]),
-        // Takes the place of backend/gl_backend.py: same arguments, same JSON lines.
+        // Native Swift goggles engine: same arguments, same JSON lines.
         .executableTarget(name: "gl-engine", dependencies: ["GogglesEngine"]),
         .testTarget(name: "GogglesEngineTests", dependencies: [
-            "GogglesEngine", "GogglesLinkCore", .product(name: "GogglesView", package: "swift-core"),
+            "GogglesEngine", "GogglesLinkCore", .product(name: "GogglesView", package: "core"),
         ]),
         .testTarget(name: "GogglesLinkCoreTests", dependencies: ["GogglesLinkCore"]),
         .testTarget(name: "GogglesLinkAppTests", dependencies: [
             "GogglesLink", "GogglesLinkCore",
-            .product(name: "GogglesAnalog", package: "swift-core"),
+            .product(name: "GogglesAnalog", package: "core"),
         ]),
     ],
     swiftLanguageModes: [.v6]

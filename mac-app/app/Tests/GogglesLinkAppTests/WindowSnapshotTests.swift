@@ -23,7 +23,7 @@ struct WindowSnapshotTests {
     /// The people of this repository's own list: what the app ships.
     private static let community: Community? = {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../gui/ui/community/snapshot.json").standardizedFileURL
+            .appendingPathComponent("../../../../assets/community.json").standardizedFileURL
         return (try? Data(contentsOf: file)).flatMap(Community.parse)
     }()
 
