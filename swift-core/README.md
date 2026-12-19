@@ -11,10 +11,12 @@ Python in `orchestrator/` and `eyepiece-pc/`, and its rules are the ones that co
 | `GogglesDeploy` | adb, the receiver's installation, its safety checks and the checked stop | `deploy_goggles3.py`, `tg_coexist.py` |
 | `GogglesStream` | keeps the picture going: late pictures, heat, still pictures, lost connections | `eyepiece_pc.py` |
 | `GogglesView` | where the head looks and what it sees there: 360° films, a screen fixed in space | `vr360/`, `world_screen.py` |
+| `GogglesAnalog` | Analog FPV channel, package store, runner, coexist rules, shared lock and panel state machine | `gui/analog*.py`, `tg_coexist.py` |
 | `GogglesSession` | one whole run, reported as typed events | `service_mode.py`, `deadman.py`, `gl_session.py` |
 
 Everything that reaches the goggles is here: USB in `MacUSB.swift` and `WindowsUSB.swift` (with `CWindowsUSB.c` under it, and
-`LibUSB0.swift` for the driver of DJI Assistant 2), `Adb.swift`, and `ReceiverLink.swift` with its sockets in `Connection.swift` (`tests/test_swift_core_golden.py` checks that). A system brings its
+`LibUSB0.swift` for the driver of DJI Assistant 2), `Adb.swift`, `ChildProcess.swift` (which runs checked analog packages),
+and `ReceiverLink.swift` with its sockets in `Connection.swift` (`tests/test_swift_core_golden.py` checks that). A system brings its
 own `USBBus` and `PictureSource`. The Mac's picture comes from `mac-app/app/Sources/GogglesEngine`, the one on Windows from
 `windows-native/`.
 
@@ -59,7 +61,7 @@ firmware, Intel Macs.
 
 - 360° films, 360° websites and the screen fixed in space are on the Mac only; none has been seen in goggles yet.
 - Of the websites: the simulated mouse for other sites' players, fisheye films on DeoVR, and the measured delay (the Mac uses an estimate).
-- Analog: what runs on the goggles is a program of its own (`analog_cli.py`), downloaded and started by the Python window.
+- Analog UI wiring: `GogglesAnalog` holds the channel, package store, runner, coexist rules and panel state machine; what runs on the goggles is still the downloaded `analog_cli.py` package, and the Mac/Windows windows do not yet wire the `GogglesAnalog` panel UI.
 - Goggles 2 and Integra: nobody here has them, and their packets must not go out untested. The Python does them.
 - N3, Linux, and the x264 encoder (the Mac and Windows encode on the graphics card).
 

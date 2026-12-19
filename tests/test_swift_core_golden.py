@@ -23,6 +23,7 @@ def script(name):
 @pytest.mark.parametrize('name, folder', [
     ('golden_protocol', 'swift-core/Tests/GogglesProtocolTests'), ('golden_usb', 'swift-core/Tests/GogglesUSBTests'),
     ('golden_deploy', 'swift-core/Tests/GogglesDeployTests'), ('golden_stream', 'swift-core/Tests/GogglesStreamTests'),
+    ('golden_analog', 'swift-core/Tests/GogglesAnalogTests'),
     ('golden_helper', 'windows-app/Tests/GogglesWindowsTests')])
 def test_recordings_are_current(name, folder):
     golden = ROOT / folder / 'Golden'
@@ -52,7 +53,7 @@ def test_few_files_reach_the_goggles():
     assert files(core, r'sgl_(install_winusb|remove_node|run_as_administrator)\(') == {'WindowsSetup.c', 'WindowsDriver.swift'}
     # DJI Assistant 2 is only looked for: it may be updating the goggles' firmware
     assert not files(core, r'TerminateProcess|WM_CLOSE|taskkill')
-    assert files(core, r'\bProcess\(\)|posix_spawn|NSTask') == {'Adb.swift'}
+    assert files(core, r'\bProcess\(\)|posix_spawn|NSTask') == {'Adb.swift', 'ChildProcess.swift'}
     assert files(core, r'\bsocket\(') == {'Connection.swift'}
     assert files(core, r'\bConnection\(') == {'ReceiverLink.swift'}
     # service mode is switched on in one place, after the goggles have said who they are

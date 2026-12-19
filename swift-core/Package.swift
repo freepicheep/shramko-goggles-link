@@ -22,6 +22,7 @@ let package = Package(
         .library(name: "GogglesStream", targets: ["GogglesStream"]),
         .library(name: "GogglesSession", targets: ["GogglesSession"]),
         .library(name: "GogglesView", targets: ["GogglesView"]),
+        .library(name: "GogglesAnalog", targets: ["GogglesAnalog"]),
     ],
     dependencies: packages,
     targets: [
@@ -44,6 +45,8 @@ let package = Package(
         .target(name: "GogglesSession", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream"]),
         // Where the head looks, and what it sees there: 360° films and a screen fixed in space.
         .target(name: "GogglesView", dependencies: ["GogglesProtocol"]),
+        // Analog FPV: signed channel, package store, runner, coexist rules and the panel state machine.
+        .target(name: "GogglesAnalog", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesDeploy"] + hashing),
         // The tests read Golden/ where it lies: as resources, the folders broke the build on Windows (Swift 6.4).
         // Simulated goggles for several test targets.
         .target(name: "TestSupport", dependencies: ["GogglesProtocol", "GogglesDeploy", "GogglesStream"],
@@ -61,6 +64,8 @@ let package = Package(
                     dependencies: ["GogglesSession", "GogglesProtocol", "GogglesUSB", "GogglesDeploy", "GogglesStream",
                                    "TestSupport"]),
         .testTarget(name: "GogglesViewTests", dependencies: ["GogglesView", "GogglesProtocol"], exclude: ["Golden"]),
+        .testTarget(name: "GogglesAnalogTests", dependencies: ["GogglesAnalog", "GogglesProtocol", "GogglesUSB", "GogglesDeploy"] + hashing,
+                    exclude: ["Golden"]),
     ],
     swiftLanguageModes: [.v6]
 )
