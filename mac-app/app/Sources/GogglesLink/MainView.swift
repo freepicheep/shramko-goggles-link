@@ -133,8 +133,12 @@ struct MainView: View {
         VStack(alignment: .leading, spacing: 12) {
             GogglesPreview(model: model, width: previewWidth)
             HStack(spacing: 8) {
-                SettingChips(model: model)
-                    .disabled(model.snapshot.isRunning)
+                if model.snapshot.isStreaming, model.settings.followsHead {
+                    HeadControls(model: model)
+                } else {
+                    SettingChips(model: model)
+                        .disabled(model.snapshot.isRunning)
+                }
                 Spacer(minLength: 0)
                 actionButton.layoutPriority(1)
             }

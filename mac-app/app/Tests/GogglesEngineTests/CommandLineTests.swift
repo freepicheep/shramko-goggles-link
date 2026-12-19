@@ -3,6 +3,7 @@ import GogglesLinkCore
 import GogglesProtocol
 import GogglesSession
 import GogglesStream
+import GogglesView
 import Testing
 @testable import GogglesEngine
 
@@ -22,29 +23,47 @@ struct CommandLineTests {
             for rate in StreamSettings.FrameRate.allCases {
                 let settings = StreamSettings(source: source, displayIndex: 1, zoom: 1.5, frameRate: rate, preset: preset,
                                               encoder: encoder, megabits: 25, picture: .fill, panX: 0.25, windowID: 77,
-                                              showsFrameRate: true)
+                                              showsFrameRate: true, film: "/a b.mp4", filmAngle: 80, isFixedInSpace: true,
+                                              spaceSize: 60, spaceCurve: 0.5)
                 let request = try Request(["--watch-parent"] + settings.backendArguments(captureHelper: "/x/gl-engine"))
                 guard case .run(let stream) = request.command else { throw Request.Problem(text: "not a run") }
                 #expect(request.watchesParent && stream.megabits == 25)
                 #expect(stream.fps == (rate == .automatic ? 100 : rate.rawValue))
-                #expect(stream.target == [.test: nil, .desktop: .display(1), .window: .window(77)][source]!)
+                #expect(stream.target == [.test: nil, .film: nil, .desktop: .display(1), .window: .window(77)][source]!)
                 #expect(stream.framing.zoom == 1.5)
-                #expect(stream.showsFrameRate == (source != .test))
-                if source != .test { #expect(stream.framing.picture == .fill && stream.framing.panX == 0.25) }
+                #expect(stream.showsFrameRate == settings.showsScreen)
+                #expect(stream.film == (source == .film ? .init(path: "/a b.mp4", degreesAcross: 80) : nil))
+                #expect(stream.space == (settings.showsScreen ? SpaceScreen(size: 60, curve: 0.5) : nil))
+                if settings.showsScreen { #expect(stream.framing.picture == .fill && stream.framing.panX == 0.25) }
                 #expect(stream.notes.isEmpty == (encoder != .x264 || source == .window))
             }
         }
     }
 
+    /// The app's choices and the engine's limits are written down twice.
+    @Test func sameLimits() {
+        #expect(StreamSettings.filmAngleRange == FilmProjection.angles && StreamSettings.defaultFilmAngle == FilmProjection.usualAngle)
+        #expect(StreamSettings.spaceSizeRange == SpaceScreen.sizes && StreamSettings.spaceCurveRange == SpaceScreen.curves)
+        #expect(SpaceScreen(size: StreamSettings.defaultSpaceSize, curve: StreamSettings.defaultSpaceCurve) == SpaceScreen())
+        let asked: [HeadRequest] = [.recenter, .play, .pause, .skip(-10), .angle(70), .size(55)]
+        let heard: [HeadCommand] = [.recenter, .play, .pause, .skip(-10), .angle(70), .size(55)]
+        #expect(asked.map { HeadCommand(line: $0.line) } == heard)
+    }
+
     @Test func defaultsAndLimits() throws {
         #expect(try stream("run") == Request.Stream(target: .display(0)))
         #expect(try stream("run -- --preset quality").megabits == 50)
+        #expect(try stream("run --source film --film /a.mp4") == Request.Stream(film: .init(path: "/a.mp4", degreesAcross: 60)))
+        #expect(try stream("run --source film --film /a.mp4 --film-angle 90").film?.degreesAcross == 90)
+        #expect(try stream("run --space") == Request.Stream(target: .display(0), space: SpaceScreen()))
+        #expect(try stream("run --space --window 7 --space-size 70 --space-curve 0").space == SpaceScreen(size: 70, curve: 0))
         let capped = try stream("run --source test -- --mbit 80")
         #expect(capped.megabits == 60 && capped.notes.count == 1)
     }
 
     @Test(arguments: ["", "fly", "detect now", "run --source camera", "run -- --fps 60", "run -- --fps", "run -- --zoom nan",
-                      "run --picture stretch", "run --window 0", "run -- --display -1", "run --display 1", "run -- --window 5"])
+                      "run --picture stretch", "run --source film", "run --source film --film /a.mp4 --film-angle 5", "run --space --source test",
+                      "run --space --space-size 500", "run --window 0", "run -- --display -1", "run --display 1", "run -- --window 5"])
     func refused(arguments: String) {
         #expect(throws: Request.Problem.self) { try Request(arguments.split(separator: " ").map(String.init)) }
     }

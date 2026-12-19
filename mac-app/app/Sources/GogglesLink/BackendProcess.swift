@@ -36,8 +36,10 @@ final class BackendProcess {
         process.standardOutput = output
         process.standardError = output      // tracebacks and tool noise show up in the log as plain lines
         // The backend watches this pipe: when the app goes away for any reason, the pipe closes and
-        // the backend does its checked stop by itself. Nothing is ever written to it.
+        // the backend does its checked stop by itself. Only the engine gets lines through it (`send`).
         process.standardInput = stdinPipe
+        // Writing to a helper that just ended must not end the app.
+        _ = fcntl(stdinPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
 
         let (chunks, continuation) = AsyncStream<Data>.makeStream()
         output.fileHandleForReading.readabilityHandler = { handle in
@@ -76,6 +78,11 @@ final class BackendProcess {
         guard process.isRunning, !stopRequested else { return }
         stopRequested = true
         kill(process.processIdentifier, SIGINT)
+    }
+
+    func send(_ line: String) {
+        guard process.isRunning else { return }
+        try? stdinPipe.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8))
     }
 
     private func consume(_ chunks: AsyncStream<Data>) async {

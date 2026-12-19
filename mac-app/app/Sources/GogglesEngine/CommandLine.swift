@@ -1,5 +1,6 @@
 import Foundation
 import GogglesLinkCore
+import GogglesView
 
 /// What the app asks for: the arguments of backend/gl_backend.py.
 struct Request: Equatable {
@@ -14,9 +15,17 @@ struct Request: Equatable {
         }
     }
 
+    struct Film: Equatable {
+        var path: String
+        var degreesAcross = FilmProjection.usualAngle
+    }
+
     struct Stream: Equatable {
-        /// nil = the test picture.
+        /// nil = the test picture, or a film.
         var target: CaptureOptions.Target?
+        var film: Film?
+        /// The screen stays where it is while the head turns.
+        var space: SpaceScreen?
         var framing = StreamSettings()
         var showsFrameRate = false
         var fps = 100, megabits = 30.0
@@ -45,18 +54,19 @@ struct Request: Equatable {
     }
 
     private static let largestBitrate = 60.0
-    private static let pictureOptions: Set = ["--source", "--picture", "--pan-x", "--pan-y", "--capture-helper", "--window"]
+    private static let pictureOptions: Set = ["--source", "--picture", "--pan-x", "--pan-y", "--capture-helper", "--window",
+                                                   "--film", "--film-angle", "--space-size", "--space-curve"]
     private static let senderOptions: Set = ["--display", "--zoom", "--fps", "--preset", "--encoder", "--mbit"]
 
-    /// `--show-fps` and the picture options, then `--`, then the sender's.
+    /// `--show-fps`, `--space` and the picture options, then `--`, then the sender's.
     private static func stream(_ arguments: ArraySlice<String>) throws(Problem) -> Stream {
         let split = arguments.firstIndex(of: "--") ?? arguments.endIndex
-        let isFlag = { (word: String) in word == "--show-fps" }
+        let isFlag = { (word: String) in word == "--show-fps" || word == "--space" }
         let picture = try values(arguments[..<split].filter { !isFlag($0) }, pictureOptions)
         let sender = try values(Array(arguments[split...].dropFirst()), senderOptions)
 
         var stream = Stream()
-        stream.showsFrameRate = arguments[..<split].contains(where: isFlag)
+        stream.showsFrameRate = arguments[..<split].contains("--show-fps")
         stream.framing = StreamSettings(
             zoom: try number(sender, "--zoom", in: StreamSettings.zoomRange) ?? 1,
             picture: try choice(picture, "--picture") ?? .fit,
@@ -65,13 +75,23 @@ struct Request: Equatable {
 
         switch picture["--source"] ?? "desktop" {
         case "test": break
+        case "film":
+            guard let path = picture["--film"], !path.isEmpty else { throw Problem(text: "--source film needs --film and a file") }
+            let angle = try number(picture, "--film-angle", in: FilmProjection.angles)
+            stream.film = Film(path: path, degreesAcross: angle ?? FilmProjection.usualAngle)
         case "desktop":
             if let id = try number(picture, "--window", in: 1...Double(UInt32.max)) {
                 stream.target = .window(UInt32(id))
             } else {
                 stream.target = .display(Int(try number(sender, "--display", in: 0...15) ?? 0))
             }
-        default: throw Problem(text: "--source must be desktop or test")
+        default: throw Problem(text: "--source must be desktop, film or test")
+        }
+        if arguments[..<split].contains("--space") {
+            guard stream.target != nil else { throw Problem(text: "--space needs --source desktop") }
+            let usual = SpaceScreen()
+            stream.space = SpaceScreen(size: try number(picture, "--space-size", in: SpaceScreen.sizes) ?? usual.size,
+                                       curve: try number(picture, "--space-curve", in: SpaceScreen.curves) ?? usual.curve)
         }
 
         switch try choice(sender, "--preset") ?? StreamSettings.Preset.automatic {

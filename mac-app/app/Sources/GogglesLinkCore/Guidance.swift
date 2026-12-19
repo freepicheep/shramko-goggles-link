@@ -160,6 +160,12 @@ public enum Guidance {
         case "window_closed":
             return Help(title: String(localized: "The window you chose was closed"),
                         advice: String(localized: "Choose another window, or the whole screen, and start again."))
+        case "film_refused":
+            return Help(title: String(localized: "This film cannot be shown all around"),
+                        advice: String(localized: """
+                            Choose an equirectangular 360° or 180° film (mp4, mov, m4v). Films straight from a 360° camera \
+                            must be exported by the camera's own program first.
+                            """))
         case "bad_options":
             return Help(title: String(localized: "Settings not accepted"),
                         advice: String(localized: """

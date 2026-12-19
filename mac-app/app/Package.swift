@@ -20,10 +20,13 @@ let package = Package(
             .product(name: "GogglesDeploy", package: "swift-core"),
             .product(name: "GogglesStream", package: "swift-core"),
             .product(name: "GogglesSession", package: "swift-core"),
+            .product(name: "GogglesView", package: "swift-core"),
         ]),
         // Takes the place of backend/gl_backend.py: same arguments, same JSON lines.
         .executableTarget(name: "gl-engine", dependencies: ["GogglesEngine"]),
-        .testTarget(name: "GogglesEngineTests", dependencies: ["GogglesEngine", "GogglesLinkCore"]),
+        .testTarget(name: "GogglesEngineTests", dependencies: [
+            "GogglesEngine", "GogglesLinkCore", .product(name: "GogglesView", package: "swift-core"),
+        ]),
         .testTarget(name: "GogglesLinkCoreTests", dependencies: ["GogglesLinkCore"]),
         .testTarget(name: "GogglesLinkAppTests", dependencies: ["GogglesLink", "GogglesLinkCore"]),
     ],

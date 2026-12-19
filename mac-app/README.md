@@ -30,6 +30,10 @@ Goggles 3 with firmware 01.00.1600. The app with the Swift helper ran once on re
 - A whole screen or a single window, up to 100 pictures a second, captured by the app's own helper `gl-engine`
   (ScreenCaptureKit and Apple's hardware encoder).
 - A window that is minimised or hidden shows as black in the goggles, never as a frozen picture; the app says so.
+- **360° films** (mp4, mov, m4v; equirectangular 360° or 180°): turn your head to look around. The sound plays on the Mac.
+  While it runs: pause, 10 seconds back and forward, see more or less of it, and make the front where you look now.
+- **Fixed in space:** the screen stays where it is while you turn your head (under the framing choice; size and curve under
+  Advanced). *Both follow the checked maths of the Python, but have not been seen in goggles yet.*
 - The second tab, "Goggles → Mac", shows where that direction stands and which tasks wait for people with a Mac.
 - Framing for screens that are not 16:9: all of it with bars, or a part that fills the goggles; zoom with a position.
 - Nothing else to install: adb is inside, and nothing else is needed. It goes online only when

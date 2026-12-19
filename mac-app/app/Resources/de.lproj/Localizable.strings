@@ -267,3 +267,27 @@
 "What works and what does not" = "Was geht und was nicht";
 "Tasks" = "Aufgaben";
 "Everything that is open" = "Alles, was offen ist";
+
+/* 360° films and the screen fixed in space */
+"360° film" = "360°-Film";
+"Choose a film…" = "Film wählen …";
+"Film not found – choose another" = "Film nicht gefunden – anderen wählen";
+"Fixed in space" = "Fest im Raum";
+"The screen hangs in space: it stays where it is when you turn your head." = "Der Bildschirm hängt im Raum: Er bleibt, wo er ist, wenn du den Kopf drehst.";
+"Turn your head to look around in the film. The sound plays on the Mac." = "Dreh den Kopf, um dich im Film umzusehen. Der Ton kommt aus dem Mac.";
+"View: %lld° of the film" = "Blick: %lld° des Films";
+"Screen in space: %lld° wide" = "Bildschirm im Raum: %lld° breit";
+"Curve" = "Wölbung";
+"flat" = "flach";
+"round" = "rund";
+"Front is where I look now" = "Vorne ist, wohin ich jetzt schaue";
+"Back 10 seconds" = "10 Sekunden zurück";
+"Forward 10 seconds" = "10 Sekunden vor";
+"Play" = "Abspielen";
+"Pause" = "Pause";
+"See more of the film" = "Mehr vom Film sehen";
+"See less, but larger" = "Weniger, dafür grösser sehen";
+"Smaller" = "Kleiner";
+"Larger" = "Grösser";
+"This film cannot be shown all around" = "Dieser Film lässt sich nicht rundum zeigen";
+"Choose an equirectangular 360° or 180° film (mp4, mov, m4v). Films straight from a 360° camera must be exported by the camera's own program first." = "Wähle einen äquirektangularen 360°- oder 180°-Film (mp4, mov, m4v). Filme direkt aus einer 360°-Kamera müssen zuerst mit dem Programm der Kamera exportiert werden.";

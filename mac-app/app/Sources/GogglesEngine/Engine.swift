@@ -4,6 +4,7 @@ import GogglesProtocol
 import GogglesSession
 import GogglesStream
 import GogglesUSB
+import GogglesView
 import IOKit.pwr_mgt
 
 /// The program `gl-engine`: one run with the goggles, reported as JSON lines. Same arguments, events and exit codes
@@ -12,20 +13,28 @@ import IOKit.pwr_mgt
 /// Stop: SIGINT, or the end of stdin with --watch-parent, is the checked stop (5-11 s, the goggles are back on
 /// their own screen). SIGTERM and SIGHUP leave within 3 s: the watchdog on the goggles does the stop.
 ///
+/// With a film or a screen fixed in space, lines on stdin are requests (`HeadCommand`).
+///
 /// GL_UPSTREAM names the folder with goggles-mods/dist, SHRAMKO_ADB the adb to use. The SHRAMKO_ options of the
 /// Python for one device, the SELinux search, the receiver's timing log and the temperature limit work here too.
 public enum Engine {
     private enum Exit { static let ok: Int32 = 0, problem: Int32 = 1, secondCopy: Int32 = 3, closed: Int32 = 130 }
     private static let opentrackPort: UInt16 = 4242
+    /// From drawing a picture to seeing it, until it has been measured on the goggles: the Python's numbers.
+    private static let filmDelay = 50.0, spaceDelay = 25.0
 
     public static func main() -> Never {
         let environment = ProcessInfo.processInfo.environment
         let output = Output(journal: Output.journal(environment))
-        exit(run(Array(CommandLine.arguments.dropFirst()), environment, output))
+        // Apple's film player does nothing while the main thread is busy.
+        let thread = Thread { exit(run(Array(CommandLine.arguments.dropFirst()), environment, output)) }
+        (thread.name, thread.qualityOfService, thread.stackSize) = ("engine", .userInteractive, 8 << 20)
+        thread.start()
+        dispatchMain()
     }
 
     private static func run(_ arguments: [String], _ environment: [String: String], _ output: Output) -> Int32 {
-        let signal = StopSignal(), session = Locked<Session<MacUSB>?>(nil)
+        let signal = StopSignal(), session = Locked<Session<MacUSB>?>(nil), head = Locked<HeadFeed?>(nil)
         ignoreSignals()
         let watch = [onSignal(SIGINT) { signal.request() },
                      onSignal(SIGTERM) { close(session.value, because: "signal SIGTERM") },
@@ -37,8 +46,8 @@ public enum Engine {
             let request = try Request(arguments)
             output.log("Engine started: \(request.command.name) (pid \(getpid())).")
             output.report(.state(.starting))
-            if request.watchesParent { watchParent { signal.request() } }
-            try dispatch(request, environment, output, signal, session)
+            if request.watchesParent { watchParent(line: { HeadCommand(line: $0).map { head.value?.take($0) } }) { signal.request() } }
+            try dispatch(request, environment, output, signal, session, head)
         } catch is Interrupted {
             output.log("Stopped.")
         } catch let problem as SessionProblem {
@@ -56,7 +65,7 @@ public enum Engine {
     }
 
     private static func dispatch(_ request: Request, _ environment: [String: String], _ output: Output, _ signal: StopSignal,
-                                 _ current: Locked<Session<MacUSB>?>) throws {
+                                 _ current: Locked<Session<MacUSB>?>, _ head: Locked<HeadFeed?>) throws {
         let files = ReceiverFiles(folder: receiverFolder(environment))
         func session(_ adb: any GogglesADB) -> Session<MacUSB> {
             Session(bus: MacUSB(), adb: adb, files: files, signal: signal, options: options(environment)) { output.report($0) }
@@ -74,19 +83,38 @@ public enum Engine {
         case .uninstall: try one.uninstall()
         case .run(let stream):
             stream.notes.forEach { output.log($0) }
+            // A file that cannot be shown is refused before anything happens on the goggles.
+            let (source, feed) = try source(stream)
+            head.value = feed
             let awake = KeepAwake()
             defer { awake.end() }
             let opentrack = OpentrackSender(port: opentrackPort)
             var streamOptions = StreamOptions()
             (streamOptions.fps, streamOptions.megabits) = (stream.fps, stream.megabits)
-            try one.stream(from: source(stream), options: streamOptions, pose: { opentrack?.send($0) })
+            try one.stream(from: source, options: streamOptions, pose: {
+                opentrack?.send($0)
+                feed?.turn($0)
+            })
         }
     }
 
-    static func source(_ stream: Request.Stream) -> MacPictureSource {
-        guard let target = stream.target else { return MacPictureSource(TestFeed(), named: "test") }
-        let feed = ScreenFeed(target: target, framing: stream.framing, showsFrameRate: stream.showsFrameRate)
-        return MacPictureSource(feed, named: "screencapturekit")
+    /// And what wants to know where the head is.
+    static func source(_ stream: Request.Stream) throws(SessionProblem) -> (MacPictureSource, HeadFeed?) {
+        if let film = stream.film {
+            do {
+                let scene = try FilmScene(URL(fileURLWithPath: film.path), degreesAcross: film.degreesAcross)
+                let feed = HeadFeed(scene, predictMilliseconds: filmDelay)
+                return (MacPictureSource(feed, named: "film"), feed)
+            } catch {
+                throw SessionProblem(.filmRefused, error.text)
+            }
+        }
+        guard let target = stream.target else { return (MacPictureSource(TestFeed(), named: "test"), nil) }
+        let screen = ScreenFeed(target: target, framing: stream.framing, showsFrameRate: stream.showsFrameRate,
+                                isForSpace: stream.space != nil)
+        guard let space = stream.space else { return (MacPictureSource(screen, named: "screencapturekit"), nil) }
+        let feed = HeadFeed(SpaceScene(screen, space), predictMilliseconds: spaceDelay)
+        return (MacPictureSource(feed, named: "screencapturekit, fixed in space"), feed)
     }
 
     // MARK: - From the environment
@@ -131,14 +159,20 @@ public enum Engine {
         exit(Exit.closed)
     }
 
-    /// The app keeps stdin open and never writes to it. When it ends the app is gone, and the goggles must not be
-    /// left with a frozen picture.
-    private static func watchParent(_ isGone: @escaping @Sendable () -> Void) {
+    /// The app keeps stdin open. When it ends the app is gone, and the goggles must not be left with a frozen picture.
+    private static func watchParent(line: @escaping @Sendable (String) -> Void, _ isGone: @escaping @Sendable () -> Void) {
         Thread.detachNewThread {
-            var byte: UInt8 = 0
+            var byte: UInt8 = 0, text: [UInt8] = []
             while true {
                 let count = read(STDIN_FILENO, &byte, 1)
                 if count == 0 || count < 0 && errno != EINTR { return isGone() }
+                guard count == 1 else { continue }
+                if byte != UInt8(ascii: "\n") {
+                    if text.count < 100 { text.append(byte) }
+                } else {
+                    line(String(decoding: text, as: UTF8.self))
+                    text = []
+                }
             }
         }
     }

@@ -91,6 +91,23 @@ struct WindowSnapshotTests {
         try save(bitmap, as: "window", appearance)
     }
 
+    @Test("A 360° film and a screen fixed in space lay out, and what can be done while they run")
+    func whatFollowsTheHeadLaysOut() throws {
+        let film = StreamSettings().with(film: "/Films/Dive with a rather long name_360.mp4")
+        for (name, settings) in [("film", film), ("space", StreamSettings(isFixedInSpace: true))] {
+            let model = AppModel(defaults: try freshDefaults(), community: Self.community)
+            model.update(settings)
+
+            let window = try render(MainView(model: model, mostHeight: .infinity).background(Color(nsColor: .windowBackgroundColor)),
+                                    appearance: .aqua)
+            let controls = try render(HeadControls(model: model).padding(), appearance: .aqua)
+
+            #expect(window.size.width == Theme.windowWidth && controls.size.width < Theme.windowWidth)
+            try save(window, as: name, .aqua)
+            try save(controls, as: "\(name)-controls", .aqua)
+        }
+    }
+
     @Test("The second tab lays out", arguments: [NSAppearance.Name.aqua, NSAppearance.Name.darkAqua])
     func theSecondTabLaysOut(appearance: NSAppearance.Name) throws {
         let model = AppModel(defaults: try freshDefaults(), community: Self.community)

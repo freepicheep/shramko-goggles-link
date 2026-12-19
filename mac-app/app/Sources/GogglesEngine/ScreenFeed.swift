@@ -36,14 +36,17 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
     private let target: CaptureOptions.Target
     private let framing: StreamSettings
     private let showsFrameRate: Bool
+    private let isForSpace: Bool
     private let queue = DispatchQueue(label: "org.shramko.goggleslink.engine.frames", qos: .userInteractive)
     // Touched on `queue` only:
     private var running: Running?
     private var run = 0
     private lazy var black = Picture.blank()
 
-    init(target: CaptureOptions.Target, framing: StreamSettings, showsFrameRate: Bool) {
-        (self.target, self.framing, self.showsFrameRate) = (target, framing, showsFrameRate)
+    /// - Parameter isForSpace: the picture hangs in space: in its own shape, without bars, and with more pixels than
+    ///   the goggles have, because only a part of it is in sight.
+    init(target: CaptureOptions.Target, framing: StreamSettings, showsFrameRate: Bool, isForSpace: Bool = false) {
+        (self.target, self.framing, self.showsFrameRate, self.isForSpace) = (target, framing, showsFrameRate, isForSpace)
     }
 
     func start(fps: Int, show: @escaping @Sendable (CVPixelBuffer) -> Void,
@@ -180,7 +183,8 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
     private func configuration(_ frame: PictureFrame, _ fps: Int) -> SCStreamConfiguration {
         func rect(_ r: PictureFrame.Rect) -> CGRect { CGRect(x: r.x, y: r.y, width: r.width, height: r.height) }
         let configuration = SCStreamConfiguration()
-        (configuration.width, configuration.height) = (Picture.width, Picture.height)
+        let space = isForSpace ? Self.sizeInSpace(frame.visible) : nil
+        (configuration.width, configuration.height) = space ?? (Picture.width, Picture.height)
         configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
         configuration.pixelFormat = Picture.format
         configuration.showsCursor = true
@@ -188,8 +192,14 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
         configuration.scalesToFit = true
         configuration.backgroundColor = CGColor.black
         configuration.sourceRect = rect(frame.visible)
-        configuration.destinationRect = rect(frame.placement)
+        configuration.destinationRect = space.map { CGRect(x: 0, y: 0, width: $0.0, height: $0.1) } ?? rect(frame.placement)
         return configuration
+    }
+
+    /// The shape of the shown part, at most 2560 x 1600, in even numbers.
+    static func sizeInSpace(_ shown: PictureFrame.Rect) -> (Int, Int) {
+        let scale = min(2560 / shown.width, 1600 / shown.height)
+        return (max(2, Int(shown.width * scale / 2) * 2), max(2, Int(shown.height * scale / 2) * 2))
     }
 
     /// The thing to capture and its size in points (the unit of `sourceRect`).
