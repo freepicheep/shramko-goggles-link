@@ -4,6 +4,12 @@ import GogglesProtocol
 import GogglesStream
 import GogglesView
 
+/// Wants to know where the head is, and what the user asks for meanwhile.
+protocol HeadFollower: Sendable {
+    func turn(_ pose: Eyepiece.Pose)
+    func take(_ command: HeadCommand)
+}
+
 /// What stands around the viewer.
 protocol HeadScene: AnyObject, Sendable {
     func start(fps: Int, fail: @escaping @Sendable (SourceFailure) -> Void)
@@ -38,7 +44,7 @@ enum HeadCommand: Equatable {
 
 /// Pictures that follow the head. Each is drawn as soon as the goggles have said where the head is, at the latest
 /// when its time has come: so the rate is steady and the pose as fresh as can be.
-final class HeadFeed: PictureFeed, @unchecked Sendable {       // everything that changes is behind `gate`
+final class HeadFeed: PictureFeed, HeadFollower, @unchecked Sendable {       // everything that changes is behind `gate`
     private let scene: any HeadScene
     private let gate = NSCondition()
     private var view: HeadView

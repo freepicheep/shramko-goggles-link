@@ -33,11 +33,17 @@ Goggles 3 with firmware 01.00.1600. The app with the Swift helper ran once on re
 - **360° films** (mp4, mov, m4v; equirectangular 360° or 180°): turn your head to look around. The sound plays on the Mac.
   While it runs: pause, 10 seconds back and forward, see more or less of it, and make the front where you look now.
 - **Fixed in space:** the screen stays where it is while you turn your head (under the framing choice; size and curve under
-  Advanced). *Both follow the checked maths of the Python, but have not been seen in goggles yet.*
+  Advanced).
+- **360° websites:** YouTube, DeoVR and the [FPV simulator](https://gsfpv.flyreelstudio.eu/en/) in a window of the app; its
+  address bar leads anywhere else. Play a 360° film and it fills the window and turns with your head. Esc goes back to the
+  page, R makes the front where you look. Leave the window uncovered: macOS stops drawing a page nobody can see. Films that
+  DeoVR stores as fisheye, and other sites' players, are not turned. Google may refuse a sign-in in such a window. DeoVR
+  addresses carry marks that say the visit comes from this app (`utm_source=shramko_goggles_link`), as in the Windows program.
+- *These three follow the checked maths of the Python, but have not been seen in goggles yet.*
 - The second tab, "Goggles → Mac", shows where that direction stands and which tasks wait for people with a Mac.
 - Framing for screens that are not 16:9: all of it with bars, or a part that fills the goggles; zoom with a position.
 - Nothing else to install: adb is inside, and nothing else is needed. It goes online only when
-  you open the list of people, to load the newest one from GitHub (it has its own copy).
+  you open the list of people, to load the newest one from GitHub (it has its own copy), or choose a 360° website.
 - **Stop, or a lost connection, ends the session** and gives the goggles back; the next start installs the receiver anew.
 - Log: `~/Library/Logs/Goggles Link/session.log`.
 

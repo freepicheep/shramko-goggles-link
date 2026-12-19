@@ -37,6 +37,7 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
     private let framing: StreamSettings
     private let showsFrameRate: Bool
     private let isForSpace: Bool
+    private let cutTop: Double
     private let queue = DispatchQueue(label: "org.shramko.goggleslink.engine.frames", qos: .userInteractive)
     // Touched on `queue` only:
     private var running: Running?
@@ -45,8 +46,11 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
 
     /// - Parameter isForSpace: the picture hangs in space: in its own shape, without bars, and with more pixels than
     ///   the goggles have, because only a part of it is in sight.
-    init(target: CaptureOptions.Target, framing: StreamSettings, showsFrameRate: Bool, isForSpace: Bool = false) {
-        (self.target, self.framing, self.showsFrameRate, self.isForSpace) = (target, framing, showsFrameRate, isForSpace)
+    /// - Parameter cutTop: points at the top that are not shown: a window's title bar.
+    init(target: CaptureOptions.Target, framing: StreamSettings, showsFrameRate: Bool, isForSpace: Bool = false,
+         cutTop: Double = 0) {
+        (self.target, self.framing, self.showsFrameRate) = (target, framing, showsFrameRate)
+        (self.isForSpace, self.cutTop) = (isForSpace, cutTop)
     }
 
     func start(fps: Int, show: @escaping @Sendable (CVPixelBuffer) -> Void,
@@ -169,7 +173,8 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
 
     private func open(fps: Int) async throws -> SCStream {
         let (filter, size) = try await content()
-        let stream = SCStream(filter: filter, configuration: configuration(PictureFrame(screen: size, settings: framing), fps),
+        let stream = SCStream(filter: filter, configuration: configuration(PictureFrame(screen: .init(width: size.width, height: size.height - cutTop),
+                                                                                  settings: framing), fps),
                               delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         do { try await stream.startCapture() } catch { throw Self.noAccess(error) }
@@ -191,7 +196,7 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
         configuration.queueDepth = Self.queueDepth
         configuration.scalesToFit = true
         configuration.backgroundColor = CGColor.black
-        configuration.sourceRect = rect(frame.visible)
+        configuration.sourceRect = rect(frame.visible).offsetBy(dx: 0, dy: cutTop)
         configuration.destinationRect = space.map { CGRect(x: 0, y: 0, width: $0.0, height: $0.1) } ?? rect(frame.placement)
         return configuration
     }

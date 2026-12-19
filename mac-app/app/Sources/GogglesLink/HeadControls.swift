@@ -1,7 +1,7 @@
 import GogglesLinkCore
 import SwiftUI
 
-/// In place of the choices while the goggles show something that follows the head: a 360° film or a screen fixed
+/// In place of the choices while the goggles show something that follows the head: 360° films or a screen fixed
 /// in space. What is changed here happens in the goggles at once.
 struct HeadControls: View {
     let model: AppModel
@@ -10,12 +10,12 @@ struct HeadControls: View {
     private static let skip = 10
     private static let angleStep = 10.0, sizeStep = 5.0
 
-    private var isFilm: Bool { model.settings.source == .film }
+    private var isFilm: Bool { model.settings.showsFilm }
 
     var body: some View {
         HStack(spacing: 8) {
             button("Front is where I look now", "scope") { model.send(.recenter) }
-            if isFilm {
+            if model.settings.source == .film {     // a website has its own buttons
                 button("Back 10 seconds", "gobackward.10") { model.send(.skip(-Self.skip)) }
                 button(isPaused ? "Play" : "Pause", isPaused ? "play.fill" : "pause.fill") {
                     isPaused.toggle()
@@ -23,8 +23,10 @@ struct HeadControls: View {
                 }
                 button("Forward 10 seconds", "goforward.10") { model.send(.skip(Self.skip)) }
             }
-            button(isFilm ? "See more of the film" : "Smaller", "minus.magnifyingglass") { resize(-1) }
-            button(isFilm ? "See less, but larger" : "Larger", "plus.magnifyingglass") { resize(1) }
+            if isFilm || model.settings.showsScreen {
+                button(isFilm ? "See more of the film" : "Smaller", "minus.magnifyingglass") { resize(-1) }
+                button(isFilm ? "See less, but larger" : "Larger", "plus.magnifyingglass") { resize(1) }
+            }
         }
     }
 

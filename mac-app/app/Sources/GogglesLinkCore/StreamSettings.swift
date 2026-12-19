@@ -9,7 +9,14 @@ public struct StreamSettings: Equatable, Sendable, Codable {
         case window
         /// A 360° film; the goggles show the part in front of the head (only with the engine).
         case film
+        /// A website with 360° films, in a window of the engine.
+        case web
         case test
+    }
+
+    /// Where the engine's web window begins; its address bar leads anywhere else.
+    public enum Website: String, Sendable, Codable, CaseIterable {
+        case youtube, deovr, simulator
     }
 
     /// The goggles' panel runs at about 100 Hz: only 50 and 100 divide it evenly (upstream ALLOWED_FPS).
@@ -66,6 +73,7 @@ public struct StreamSettings: Equatable, Sendable, Codable {
     /// Path of the film while the source is `.film`.
     public let film: String
     public let filmAngle: Double
+    public let website: Website
     /// The screen stays where it is while the head turns (only with the engine).
     public let isFixedInSpace: Bool
     public let spaceSize: Double
@@ -77,7 +85,7 @@ public struct StreamSettings: Equatable, Sendable, Codable {
                 picture: Picture = .fit, panX: Double = StreamSettings.panCentre,
                 panY: Double = StreamSettings.panCentre, windowID: UInt32 = 0,
                 showsFrameRate: Bool = false, film: String = "", filmAngle: Double = StreamSettings.defaultFilmAngle,
-                isFixedInSpace: Bool = false, spaceSize: Double = StreamSettings.defaultSpaceSize,
+                website: Website = .youtube, isFixedInSpace: Bool = false, spaceSize: Double = StreamSettings.defaultSpaceSize,
                 spaceCurve: Double = StreamSettings.defaultSpaceCurve) {
         self.source = source
         self.windowID = windowID
@@ -93,6 +101,7 @@ public struct StreamSettings: Equatable, Sendable, Codable {
         self.panY = Self.clampedPan(panY)
         self.film = film
         self.filmAngle = Self.clamped(filmAngle, Self.filmAngleRange, or: Self.defaultFilmAngle)
+        self.website = website
         self.isFixedInSpace = isFixedInSpace
         self.spaceSize = Self.clamped(spaceSize, Self.spaceSizeRange, or: Self.defaultSpaceSize)
         self.spaceCurve = Self.clamped(spaceCurve, Self.spaceCurveRange, or: Self.defaultSpaceCurve)
@@ -116,6 +125,7 @@ public struct StreamSettings: Equatable, Sendable, Codable {
                   showsFrameRate: (try? c.decode(Bool.self, forKey: .showsFrameRate)) ?? false,
                   film: (try? c.decode(String.self, forKey: .film)) ?? "",
                   filmAngle: (try? c.decode(Double.self, forKey: .filmAngle)) ?? Self.defaultFilmAngle,
+                  website: (try? c.decode(Website.self, forKey: .website)) ?? .youtube,
                   isFixedInSpace: (try? c.decode(Bool.self, forKey: .isFixedInSpace)) ?? false,
                   spaceSize: (try? c.decode(Double.self, forKey: .spaceSize)) ?? Self.defaultSpaceSize,
                   spaceCurve: (try? c.decode(Double.self, forKey: .spaceCurve)) ?? Self.defaultSpaceCurve)
@@ -128,11 +138,17 @@ public struct StreamSettings: Equatable, Sendable, Codable {
         return min(max(value, range.lowerBound), range.upperBound)
     }
 
-    /// Something of this Mac is captured, which macOS must allow.
+    /// Something of this Mac is shown as it is.
     public var showsScreen: Bool { source == .desktop || source == .window }
 
+    /// macOS must allow it: the web window is captured too.
+    public var needsScreenRecording: Bool { showsScreen || source == .web }
+
+    /// A 360° film, from a file or a website.
+    public var showsFilm: Bool { source == .film || (source == .web && website != .simulator) }
+
     /// The picture turns with the head.
-    public var followsHead: Bool { source == .film || (showsScreen && isFixedInSpace) }
+    public var followsHead: Bool { source == .film || source == .web || (showsScreen && isFixedInSpace) }
 
     private static func plain(_ value: Double, decimals: Int) -> String {
         String(format: "%.\(decimals)f", locale: Locale(identifier: "en_US_POSIX"), value)
@@ -162,12 +178,15 @@ public struct StreamSettings: Equatable, Sendable, Codable {
                 "--pan-x", Self.plain(panX, decimals: 3), "--pan-y", Self.plain(panY, decimals: 3)]
     }
 
-    /// What only the engine understands; empty without a film or a screen fixed in space.
+    /// What only the engine understands; empty without a film, a website or a screen fixed in space.
     private var headArguments: [String] {
         guard followsHead else { return [] }
-        return source == .film
-            ? ["--film", film, "--film-angle", Self.plain(filmAngle, decimals: 1)]
-            : ["--space", "--space-size", Self.plain(spaceSize, decimals: 1), "--space-curve", Self.plain(spaceCurve, decimals: 2)]
+        let angle = ["--film-angle", Self.plain(filmAngle, decimals: 1)]
+        switch source {
+        case .film: return ["--film", film] + angle
+        case .web: return ["--web", website.rawValue] + angle
+        default: return ["--space", "--space-size", Self.plain(spaceSize, decimals: 1), "--space-curve", Self.plain(spaceCurve, decimals: 2)]
+        }
     }
 
     /// Arguments of the backend process for a stream with these settings, grabbed by ffmpeg.
@@ -194,7 +213,7 @@ public struct StreamSettings: Equatable, Sendable, Codable {
                       frameRate: FrameRate? = nil, preset: Preset? = nil, encoder: Encoder? = nil,
                       megabits: Int? = nil, picture: Picture? = nil, panX: Double? = nil,
                       panY: Double? = nil, windowID: UInt32? = nil,
-                      showsFrameRate: Bool? = nil, film: String? = nil, filmAngle: Double? = nil,
+                      showsFrameRate: Bool? = nil, film: String? = nil, filmAngle: Double? = nil, website: Website? = nil,
                       isFixedInSpace: Bool? = nil, spaceSize: Double? = nil, spaceCurve: Double? = nil) -> StreamSettings {
         StreamSettings(source: source ?? self.source, displayIndex: displayIndex ?? self.displayIndex,
                        zoom: zoom ?? self.zoom, frameRate: frameRate ?? self.frameRate,
@@ -203,13 +222,15 @@ public struct StreamSettings: Equatable, Sendable, Codable {
                        panX: panX ?? self.panX, panY: panY ?? self.panY,
                        windowID: windowID ?? self.windowID,
                        showsFrameRate: showsFrameRate ?? self.showsFrameRate,
-                       film: film ?? self.film, filmAngle: filmAngle ?? self.filmAngle,
+                       film: film ?? self.film, filmAngle: filmAngle ?? self.filmAngle, website: website ?? self.website,
                        isFixedInSpace: isFixedInSpace ?? self.isFixedInSpace,
                        spaceSize: spaceSize ?? self.spaceSize, spaceCurve: spaceCurve ?? self.spaceCurve)
     }
 
     /// Shows this film (and switches the source to it).
     public func with(film: String) -> StreamSettings { copy(source: .film, film: film) }
+    /// Shows this website (and switches the source to it).
+    public func with(website: Website) -> StreamSettings { copy(source: .web, website: website) }
     public func with(filmAngle: Double) -> StreamSettings { copy(filmAngle: filmAngle) }
     public func with(isFixedInSpace: Bool) -> StreamSettings { copy(isFixedInSpace: isFixedInSpace) }
     public func with(spaceSize: Double) -> StreamSettings { copy(spaceSize: spaceSize) }

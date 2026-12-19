@@ -64,6 +64,11 @@ struct SettingChips: View {
                     }
                     Button("Choose a film…") { choosesFilm = true }
                 }
+                Section("360° website") {
+                    ForEach(StreamSettings.Website.allCases, id: \.self) { website in
+                        Toggle(website.label, isOn: selection(isOn: isShowing(website)) { model.settings.with(website: website) })
+                    }
+                }
             }
             Toggle("Test picture", isOn: selection(isOn: model.settings.source == .test) {
                 model.settings.with(source: .test)
@@ -120,11 +125,16 @@ struct SettingChips: View {
         model.settings.source == .window && model.settings.windowID == window.id
     }
 
+    private func isShowing(_ website: StreamSettings.Website) -> Bool {
+        model.settings.source == .web && model.settings.website == website
+    }
+
     private var sourceSymbol: String {
         switch model.settings.source {
         case .desktop: return "display"
         case .window: return "macwindow"
         case .film: return "pano"
+        case .web: return "globe"
         case .test: return "tv"
         }
     }
@@ -133,6 +143,7 @@ struct SettingChips: View {
         switch model.settings.source {
         case .test: return String(localized: "Test picture")
         case .film: return model.hasFilm ? model.filmName : String(localized: "Film not found – choose another")
+        case .web: return model.settings.website.label
         case .window where model.isChosenWindowAway: return String(localized: "Window minimised")
         case .window: return model.chosenWindow?.label ?? String(localized: "Window closed – choose another")
         case .desktop: break
@@ -185,7 +196,7 @@ private struct AdvancedSettings: View {
                 Toggle("Show frame rate in the goggles",
                        isOn: model.binding(\.showsFrameRate, StreamSettings.with(showsFrameRate:)))
             }
-            if model.settings.source == .film {
+            if model.settings.showsFilm {
                 Stepper("View: \(Int(model.settings.filmAngle))° of the film",
                         value: model.binding(\.filmAngle, StreamSettings.with(filmAngle:)), in: StreamSettings.filmAngleRange, step: 10)
             }

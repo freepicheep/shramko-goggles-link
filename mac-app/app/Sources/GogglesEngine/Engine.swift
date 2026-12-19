@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GogglesDeploy
 import GogglesProtocol
@@ -22,19 +23,26 @@ public enum Engine {
     private static let opentrackPort: UInt16 = 4242
     /// From drawing a picture to seeing it, until it has been measured on the goggles: the Python's numbers.
     private static let filmDelay = 50.0, spaceDelay = 25.0
+    /// An estimate: the film's, and one picture each for the page and the capture of its window.
+    private static let webDelay = 70.0
 
     public static func main() -> Never {
         let environment = ProcessInfo.processInfo.environment
         let output = Output(journal: Output.journal(environment))
         // Apple's film player does nothing while the main thread is busy.
-        let thread = Thread { exit(run(Array(CommandLine.arguments.dropFirst()), environment, output)) }
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        let thread = Thread { exit(run(arguments, environment, output)) }
         (thread.name, thread.qualityOfService, thread.stackSize) = ("engine", .userInteractive, 8 << 20)
+        // A window needs the whole event loop.
+        let hasWindow = zip(arguments, arguments.dropFirst()).contains { $0 == ("--source", "web") }
+        if hasWindow { MainActor.assumeIsolated { _ = NSApplication.shared.setActivationPolicy(.regular) } }
         thread.start()
+        if hasWindow { MainActor.assumeIsolated { NSApplication.shared.run() } }
         dispatchMain()
     }
 
     private static func run(_ arguments: [String], _ environment: [String: String], _ output: Output) -> Int32 {
-        let signal = StopSignal(), session = Locked<Session<MacUSB>?>(nil), head = Locked<HeadFeed?>(nil)
+        let signal = StopSignal(), session = Locked<Session<MacUSB>?>(nil), head = Locked<(any HeadFollower)?>(nil)
         ignoreSignals()
         let watch = [onSignal(SIGINT) { signal.request() },
                      onSignal(SIGTERM) { close(session.value, because: "signal SIGTERM") },
@@ -65,7 +73,7 @@ public enum Engine {
     }
 
     private static func dispatch(_ request: Request, _ environment: [String: String], _ output: Output, _ signal: StopSignal,
-                                 _ current: Locked<Session<MacUSB>?>, _ head: Locked<HeadFeed?>) throws {
+                                 _ current: Locked<Session<MacUSB>?>, _ head: Locked<(any HeadFollower)?>) throws {
         let files = ReceiverFiles(folder: receiverFolder(environment))
         func session(_ adb: any GogglesADB) -> Session<MacUSB> {
             Session(bus: MacUSB(), adb: adb, files: files, signal: signal, options: options(environment)) { output.report($0) }
@@ -84,8 +92,8 @@ public enum Engine {
         case .run(let stream):
             stream.notes.forEach { output.log($0) }
             // A file that cannot be shown is refused before anything happens on the goggles.
-            let (source, feed) = try source(stream)
-            head.value = feed
+            let (source, follower) = try source(stream, log: { output.log($0) }, onClose: { signal.request() })
+            head.value = follower
             let awake = KeepAwake()
             defer { awake.end() }
             let opentrack = OpentrackSender(port: opentrackPort)
@@ -93,13 +101,18 @@ public enum Engine {
             (streamOptions.fps, streamOptions.megabits) = (stream.fps, stream.megabits)
             try one.stream(from: source, options: streamOptions, pose: {
                 opentrack?.send($0)
-                feed?.turn($0)
+                follower?.turn($0)
             })
         }
     }
 
     /// And what wants to know where the head is.
-    static func source(_ stream: Request.Stream) throws(SessionProblem) -> (MacPictureSource, HeadFeed?) {
+    static func source(_ stream: Request.Stream, log: @escaping @Sendable (String) -> Void = { _ in },
+                       onClose: @escaping @Sendable () -> Void = {}) throws(SessionProblem) -> (MacPictureSource, (any HeadFollower)?) {
+        if let website = stream.website {
+            let head = WebHead(website, predictMilliseconds: webDelay, log: log, onClose: onClose)
+            return (MacPictureSource(head.feed, named: "web window"), head)
+        }
         if let film = stream.film {
             do {
                 let scene = try FilmScene(URL(fileURLWithPath: film.path), degreesAcross: film.degreesAcross)

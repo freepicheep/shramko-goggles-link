@@ -291,3 +291,24 @@
 "Larger" = "Grösser";
 "This film cannot be shown all around" = "Dieser Film lässt sich nicht rundum zeigen";
 "Choose an equirectangular 360° or 180° film (mp4, mov, m4v). Films straight from a 360° camera must be exported by the camera's own program first." = "Wähle einen äquirektangularen 360°- oder 180°-Film (mp4, mov, m4v). Filme direkt aus einer 360°-Kamera müssen zuerst mit dem Programm der Kamera exportiert werden.";
+
+/* 360° websites */
+"360° website" = "360°-Website";
+"FPV simulator" = "FPV-Simulator";
+"Opens a window with the website. Play a 360° film there and turn your head. Leave the window uncovered." = "Öffnet ein Fenster mit der Website. Spiel dort einen 360°-Film ab und dreh den Kopf. Lass das Fenster unverdeckt.";
+"The simulator hears your head: switch its “Goggles gyro” on" = "Der Simulator hört auf deinen Kopf: Schalte dort „Goggles gyro“ ein";
+"This film is stored in a way that cannot be shown all around" = "Dieser Film ist so gespeichert, dass er sich nicht rundum zeigen lässt";
+"This film cannot be read here" = "Dieser Film lässt sich hier nicht lesen";
+"Not following your head – click “Look around”" = "Folgt dem Kopf nicht – klick auf „Umsehen“";
+"Open a 360° film and play it" = "Öffne einen 360°-Film und spiel ihn ab";
+"Follows your head – Esc: back to the page, R: front is where you look" = "Folgt deinem Kopf – Esc: zurück zur Seite, R: vorne ist, wohin du schaust";
+"Look around" = "Umsehen";
+"Back" = "Zurück";
+"Forward" = "Vor";
+"Load again" = "Neu laden";
+"Stopping – the goggles get their own screen back…" = "Stoppt – die Brille bekommt ihr eigenes Bild zurück …";
+"Edit" = "Bearbeiten";
+"Cut" = "Ausschneiden";
+"Copy" = "Kopieren";
+"Paste" = "Einsetzen";
+"Select All" = "Alles auswählen";

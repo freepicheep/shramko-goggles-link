@@ -67,14 +67,14 @@ final class AppModel {
 
     var canStart: Bool {
         hasAcceptedTerms && toolchain.isComplete && isIdle
-            && (!settings.showsScreen || screenRecordingAllowed)
+            && (!settings.needsScreenRecording || screenRecordingAllowed)
             && (!settings.followsHead || canFollowHead)
             && (settings.source != .film || hasFilm)
             && (settings.source != .window || chosenWindow != nil)
     }
 
     var needsScreenRecordingPermission: Bool {
-        settings.showsScreen && !screenRecordingAllowed
+        settings.needsScreenRecording && !screenRecordingAllowed
     }
 
     /// The window the settings name, while it is open.
@@ -97,7 +97,7 @@ final class AppModel {
     /// Windows can only be shown by the app's own capture helper.
     var canShowWindows: Bool { Self.captureHelper != nil }
 
-    /// Films and a screen fixed in space are drawn by the engine only.
+    /// Films, websites and a screen fixed in space are drawn by the engine only.
     var canFollowHead: Bool { toolchain.engine != nil }
 
     /// The chosen film is still where it was.

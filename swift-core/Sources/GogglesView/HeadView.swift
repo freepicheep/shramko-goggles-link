@@ -93,6 +93,9 @@ public struct HeadView: Sendable {
     /// What the head faces now becomes the front.
     public mutating func recenter() { front.reset() }
 
+    /// The next film: its front is where the head faces then, as at the start.
+    public mutating func startAgain() { front = Front() }
+
     /// - Parameter now: seconds, on the clock `view` uses.
     public mutating func take(_ pose: Eyepiece.Pose, at now: Double) {
         let angles = HeadAngles(yaw: Double(pose.yaw), pitch: Double(pose.pitch), roll: Double(pose.roll))

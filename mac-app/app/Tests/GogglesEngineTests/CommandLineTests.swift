@@ -23,16 +23,18 @@ struct CommandLineTests {
             for rate in StreamSettings.FrameRate.allCases {
                 let settings = StreamSettings(source: source, displayIndex: 1, zoom: 1.5, frameRate: rate, preset: preset,
                                               encoder: encoder, megabits: 25, picture: .fill, panX: 0.25, windowID: 77,
-                                              showsFrameRate: true, film: "/a b.mp4", filmAngle: 80, isFixedInSpace: true,
+                                              showsFrameRate: true, film: "/a b.mp4", filmAngle: 80, website: .deovr, isFixedInSpace: true,
                                               spaceSize: 60, spaceCurve: 0.5)
                 let request = try Request(["--watch-parent"] + settings.backendArguments(captureHelper: "/x/gl-engine"))
                 guard case .run(let stream) = request.command else { throw Request.Problem(text: "not a run") }
                 #expect(request.watchesParent && stream.megabits == 25)
                 #expect(stream.fps == (rate == .automatic ? 100 : rate.rawValue))
-                #expect(stream.target == [.test: nil, .film: nil, .desktop: .display(1), .window: .window(77)][source]!)
+                #expect(stream.target == [.test: nil, .film: nil, .web: nil, .desktop: .display(1), .window: .window(77)][source]!)
                 #expect(stream.framing.zoom == 1.5)
                 #expect(stream.showsFrameRate == settings.showsScreen)
                 #expect(stream.film == (source == .film ? .init(path: "/a b.mp4", degreesAcross: 80) : nil))
+                #expect(stream.website?.degreesAcross == (source == .web ? 80 : nil))
+                #expect(stream.website?.start.host() == (source == .web ? "deovr.com" : nil))
                 #expect(stream.space == (settings.showsScreen ? SpaceScreen(size: 60, curve: 0.5) : nil))
                 if settings.showsScreen { #expect(stream.framing.picture == .fill && stream.framing.panX == 0.25) }
                 #expect(stream.notes.isEmpty == (encoder != .x264 || source == .window))
@@ -62,7 +64,7 @@ struct CommandLineTests {
     }
 
     @Test(arguments: ["", "fly", "detect now", "run --source camera", "run -- --fps 60", "run -- --fps", "run -- --zoom nan",
-                      "run --picture stretch", "run --source film", "run --source film --film /a.mp4 --film-angle 5", "run --space --source test",
+                      "run --picture stretch", "run --source web", "run --source web --web ftp://a.b", "run --source film", "run --source film --film /a.mp4 --film-angle 5", "run --space --source test",
                       "run --space --space-size 500", "run --window 0", "run -- --display -1", "run --display 1", "run -- --window 5"])
     func refused(arguments: String) {
         #expect(throws: Request.Problem.self) { try Request(arguments.split(separator: " ").map(String.init)) }

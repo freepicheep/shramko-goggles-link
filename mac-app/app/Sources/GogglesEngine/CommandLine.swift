@@ -20,10 +20,17 @@ struct Request: Equatable {
         var degreesAcross = FilmProjection.usualAngle
     }
 
+    /// A website with 360° films, in a window of the engine.
+    struct Website: Equatable {
+        var start: URL
+        var degreesAcross = FilmProjection.usualAngle
+    }
+
     struct Stream: Equatable {
         /// nil = the test picture, or a film.
         var target: CaptureOptions.Target?
         var film: Film?
+        var website: Website?
         /// The screen stays where it is while the head turns.
         var space: SpaceScreen?
         var framing = StreamSettings()
@@ -55,7 +62,7 @@ struct Request: Equatable {
 
     private static let largestBitrate = 60.0
     private static let pictureOptions: Set = ["--source", "--picture", "--pan-x", "--pan-y", "--capture-helper", "--window",
-                                                   "--film", "--film-angle", "--space-size", "--space-curve"]
+                                                   "--film", "--film-angle", "--web", "--space-size", "--space-curve"]
     private static let senderOptions: Set = ["--display", "--zoom", "--fps", "--preset", "--encoder", "--mbit"]
 
     /// `--show-fps`, `--space` and the picture options, then `--`, then the sender's.
@@ -77,15 +84,19 @@ struct Request: Equatable {
         case "test": break
         case "film":
             guard let path = picture["--film"], !path.isEmpty else { throw Problem(text: "--source film needs --film and a file") }
-            let angle = try number(picture, "--film-angle", in: FilmProjection.angles)
-            stream.film = Film(path: path, degreesAcross: angle ?? FilmProjection.usualAngle)
+            stream.film = Film(path: path, degreesAcross: try angle(picture))
+        case "web":
+            guard let start = picture["--web"].flatMap(WebAddress.start) else {
+                throw Problem(text: "--source web needs --web with youtube, deovr, simulator or a web address")
+            }
+            stream.website = Website(start: start, degreesAcross: try angle(picture))
         case "desktop":
             if let id = try number(picture, "--window", in: 1...Double(UInt32.max)) {
                 stream.target = .window(UInt32(id))
             } else {
                 stream.target = .display(Int(try number(sender, "--display", in: 0...15) ?? 0))
             }
-        default: throw Problem(text: "--source must be desktop, film or test")
+        default: throw Problem(text: "--source must be desktop, film, web or test")
         }
         if arguments[..<split].contains("--space") {
             guard stream.target != nil else { throw Problem(text: "--space needs --source desktop") }
@@ -112,6 +123,10 @@ struct Request: Equatable {
             stream.notes.append("This version encodes with Apple's encoder only; libx264 is not in it.")
         }
         return stream
+    }
+
+    private static func angle(_ picture: [String: String]) throws(Problem) -> Double {
+        try number(picture, "--film-angle", in: FilmProjection.angles) ?? FilmProjection.usualAngle
     }
 
     private static func values(_ arguments: [String], _ known: Set<String>) throws(Problem) -> [String: String] {

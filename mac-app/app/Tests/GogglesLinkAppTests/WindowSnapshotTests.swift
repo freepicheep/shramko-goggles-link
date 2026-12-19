@@ -91,10 +91,10 @@ struct WindowSnapshotTests {
         try save(bitmap, as: "window", appearance)
     }
 
-    @Test("A 360° film and a screen fixed in space lay out, and what can be done while they run")
+    @Test("A 360° film, a website and a screen fixed in space lay out, and what can be done while they run")
     func whatFollowsTheHeadLaysOut() throws {
         let film = StreamSettings().with(film: "/Films/Dive with a rather long name_360.mp4")
-        for (name, settings) in [("film", film), ("space", StreamSettings(isFixedInSpace: true))] {
+        for (name, settings) in [("film", film), ("web", StreamSettings().with(website: .youtube)), ("space", StreamSettings(isFixedInSpace: true))] {
             let model = AppModel(defaults: try freshDefaults(), community: Self.community)
             model.update(settings)
 

@@ -44,7 +44,9 @@ struct GogglesPreview: View {
                 if model.settings.source == .test {
                     TestCard()
                 } else if model.settings.source == .film {
-                    FilmCard(name: model.filmName)
+                    FilmCard(symbol: "pano", name: model.filmName)
+                } else if model.settings.source == .web {
+                    FilmCard(symbol: "globe", name: model.settings.website.label)
                 } else {
                     ShownPart(frame: frame, box: size)
                         .frame(width: size.width, height: size.height)
@@ -72,6 +74,9 @@ struct GogglesPreview: View {
         }
         guard model.settings.source != .film else {
             return String(localized: "Turn your head to look around in the film. The sound plays on the Mac.")
+        }
+        guard model.settings.source != .web else {
+            return String(localized: "Opens a window with the website. Play a 360° film there and turn your head. Leave the window uncovered.")
         }
         guard !model.settings.isFixedInSpace else {
             return String(localized: "The screen hangs in space: it stays where it is when you turn your head.")
@@ -179,13 +184,24 @@ private struct ScreenMap: View {
     }
 }
 
-/// What stands in the picture while the source is a film.
+extension StreamSettings.Website {
+    var label: String {
+        switch self {
+        case .youtube: "YouTube"
+        case .deovr: "DeoVR"
+        case .simulator: String(localized: "FPV simulator")
+        }
+    }
+}
+
+/// What stands in the picture while the source is a film or a website.
 private struct FilmCard: View {
+    let symbol: String
     let name: String
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: "pano").font(.system(size: 40, weight: .light))
+            Image(systemName: symbol).font(.system(size: 40, weight: .light))
             Text(name).font(.callout).lineLimit(1).truncationMode(.middle)
         }
         .foregroundStyle(.white.opacity(0.85))

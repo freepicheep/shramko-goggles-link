@@ -57,7 +57,8 @@ firmware, Intel Macs.
 
 ## Not here
 
-- 360° films and the screen fixed in space are drawn on the Mac only; neither has been seen in goggles yet.
+- 360° films, 360° websites and the screen fixed in space are on the Mac only; none has been seen in goggles yet.
+- Of the websites: the simulated mouse for other sites' players, fisheye films on DeoVR, and the measured delay (the Mac uses an estimate).
 - Analog: what runs on the goggles is a program of its own (`analog_cli.py`), downloaded and started by the Python window.
 - Goggles 2 and Integra: nobody here has them, and their packets must not go out untested. The Python does them.
 - N3, Linux, and the x264 encoder (the Mac and Windows encode on the graphics card).
