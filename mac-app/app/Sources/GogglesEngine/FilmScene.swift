@@ -46,7 +46,7 @@ final class FilmScene: HeadScene, @unchecked Sendable {     // the player is thr
                                         AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
                                         AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
         ])
-        item.add(output)
+        Self.add(output, to: item)
         player = AVPlayer(playerItem: item)
         player.actionAtItemEnd = .pause
         state = Locked(State(film: FilmProjection(layout: layout, degreesAcross: degreesAcross)))
@@ -54,6 +54,15 @@ final class FilmScene: HeadScene, @unchecked Sendable {     // the player is thr
 
     var layout: FilmLayout { state.value.film.layout }
     var seconds: Double { player.currentTime().seconds }
+
+    /// The SDK of macOS 15 wants this on the main thread, which the engine leaves free.
+    private static func add(_ output: AVPlayerItemVideoOutput, to item: AVPlayerItem) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { item.add(output) }
+        } else {
+            DispatchQueue.main.sync { item.add(output) }
+        }
+    }
 
     /// The description of the film's video track, as it stands in the file.
     private static func about(_ asset: AVURLAsset) throws -> [UInt8] {
