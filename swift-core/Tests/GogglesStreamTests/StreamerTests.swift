@@ -43,7 +43,7 @@ final class StreamerTests {
         }
         // Nothing here may hang: a Stop after 20 s ends a test that went wrong.
         let signal = signal
-        DispatchQueue.global().asyncAfter(deadline: .now() + 20) { signal.request() }
+        Thread.detachNewThread { Thread.sleep(forTimeInterval: 20); signal.request() }
         do {
             try streamer.run()
             return nil
@@ -241,9 +241,9 @@ struct PieceTests {
         #expect(client.write([7, 8]) == 2)
         #expect(try link.receive() == [7, 8])
         #expect(try link.receive() == [])
-        // The other side takes nothing: a Stop still gets through.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { signal.request() }
-        #expect(throws: Interrupted.self) { try link.send([UInt8](repeating: 0, count: 64 << 20)) }
+        // The other side takes nothing: a Stop still gets through. In pieces, because Windows takes one of any size.
+        Thread.detachNewThread { Thread.sleep(forTimeInterval: 0.2); signal.request() }
+        #expect(throws: Interrupted.self) { for _ in 0..<64 { try link.send([UInt8](repeating: 0, count: 1 << 20)) } }
         client.close()
         #expect(throws: LinkLost.self) { while true { _ = try link.receive() } }
     }

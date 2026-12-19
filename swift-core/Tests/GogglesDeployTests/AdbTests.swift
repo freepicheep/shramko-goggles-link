@@ -116,7 +116,7 @@ struct AdbTests {
         #expect(try fake.adb.run("slow", timeout: 0.3) == "adb timed out after 0 s")
         // A command that is under way finishes, so a write and its answer stay together; the next one does not start.
         let signal = fake.signal
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { signal.request() }
+        Thread.detachNewThread { Thread.sleep(forTimeInterval: 0.1); signal.request() }
         #expect(try fake.adb.run("soon", timeout: 5) == "done\n")
         #expect(throws: Interrupted.self) { try fake.adb.run("id", timeout: 5) }
         #expect(try fake.adb.uninterrupted().run("id", timeout: 5) == "out\nerr\n")

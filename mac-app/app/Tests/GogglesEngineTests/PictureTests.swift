@@ -122,9 +122,9 @@ struct PicturePathTests {
         var hooks = Streamer.Hooks { _ in }
         hooks.pictureShown = { _, _, _, _ in
             shown.value = true
-            DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { signal.request() }
+            Thread.detachNewThread { Thread.sleep(forTimeInterval: 1.5); signal.request() }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 15) { signal.request() }
+        Thread.detachNewThread { Thread.sleep(forTimeInterval: 15); signal.request() }
         #expect(throws: Interrupted.self) {
             try Streamer(source: MacPictureSource(TestFeed(), named: "test"), options: StreamOptions(), signal: signal,
                          hooks: hooks, connect: { goggles }).run()

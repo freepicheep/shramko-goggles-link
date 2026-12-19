@@ -4,8 +4,12 @@ import Testing
 
 @Suite("Stop signal")
 struct StopSignalTests {
+    /// On a thread of its own: on a small computer the other tests keep the shared ones busy for seconds.
     private func after(_ seconds: Double, _ body: @escaping @Sendable () -> Void) {
-        DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: body)
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: seconds)
+            body()
+        }
     }
 
     @Test func aStopEndsAWaitAtOnce() {
