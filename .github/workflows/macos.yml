@@ -322,11 +322,11 @@ jobs:
           if [ -f mac-app/player-recorder/scripts/make_fixtures.py ]; then
             python3 mac-app/player-recorder/scripts/make_fixtures.py    # the three derived H.264 vectors, SHA-256 checked
           fi
-          failed=""
+          failed=""     # one test after the other: some measure time, and the runner is small
           for manifest in $packages; do
             dir="$(dirname "$manifest")"; log="$RUNNER_TEMP/swift-$(echo "$dir" | tr / -).log"
             echo "== $dir"
-            ( cd "$dir" && export GL_DEV_ROOT="$PWD/Resources" && swift build && swift test ) > "$log" 2>&1 \
+            ( cd "$dir" && export GL_DEV_ROOT="$PWD/Resources" && swift build && swift test --no-parallel ) > "$log" 2>&1 \
               || { tail -80 "$log"; echo "FAILED: $dir"; failed="$failed $dir"; }
             tail -3 "$log"
           done
