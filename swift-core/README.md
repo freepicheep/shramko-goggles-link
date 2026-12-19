@@ -1,7 +1,7 @@
 # The core in Swift
 
-Mac screen → DJI Goggles 3, with head tracking and the checked stop, without Python. **Not tried on goggles yet.** Until it
-is, the Python in `orchestrator/` and `eyepiece-pc/` is what the programs run, and its rules are the ones that count.
+Mac screen → DJI Goggles 3, with head tracking and the checked stop, without Python. The Mac app runs it. Windows and Linux
+run the Python in `orchestrator/` and `eyepiece-pc/`, and its rules are the ones that count.
 
 | Library | What it does | Ported from |
 |---|---|---|
@@ -25,6 +25,25 @@ python3 -m pytest tests/test_swift_core_golden.py # from the repository's folder
 `tests/swift_core/golden_*.py` run the Python on simulated goggles and record every command and answer, also with a Stop or a lost
 cable at each step. The Swift has to do the same, step by step. The second command fails when the Python has changed since:
 run the script it names, then make the Swift follow.
+
+## Checked on real goggles
+
+One session of 23 minutes, 2026-12-19: Goggles 3, firmware 01.00.1400, a MacBook Pro with Apple silicon, macOS 27.2.
+
+| What | Result |
+|---|---|
+| Goggles found, service mode, adb | yes; from Connect to adb 8 s |
+| Installation, `/vendor` read-only again | yes; from adb to the receiver listening 20 s |
+| SELinux address | found by the search, the same as in the table for this firmware (`getprop` names no version here) |
+| Picture of a whole screen | 100 fps sent and shown; 1 to 30 Mbit/s |
+| Head pose from the goggles | about 100 samples a second arrive; not checked in a simulator |
+| macOS Game Mode (a simulator in full screen) | picture down to 0 fps for seconds, then 40 to 50 fps; back to 100 fps with Game Mode off |
+| Step down to 50 fps, and up again | yes |
+| Capture that gives no pictures | started again after 5 s, with a new connection to the receiver |
+| Stop | 5.7 s; stock `dji_glasses` runs, SELinux reads enforcing |
+
+**Not checked yet:** the cable pulled, the app killed, the Mac asleep, uninstall, a single window, the test picture, other
+firmware, Intel Macs.
 
 ## Different from the Python on purpose
 

@@ -16,6 +16,8 @@ APP="$1"; VERSION="$2"; ARCH="$3"
 APP="$(cd "$APP" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 RES="$APP/Contents/Resources"
+# The app's helper: gl-engine, or the Python backend (build_app.sh --python-engine).
+if [ -x "$APP/Contents/MacOS/gl-engine" ]; then ENGINE=swift; else ENGINE=python; fi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -41,7 +43,8 @@ while IFS= read -r -d '' file; do
       COUNT=$((COUNT + 1)) ;;
   esac
 done < <(find "$APP" -type f -print0)
-[ "$COUNT" -ge 6 ] || die "only $COUNT programs and libraries found"
+if [ "$ENGINE" = swift ]; then LEAST=3; else LEAST=6; fi      # the window, gl-engine and adb
+[ "$COUNT" -ge "$LEAST" ] || die "only $COUNT programs and libraries found"
 echo "ok  $COUNT programs and libraries: signed, built for $ARCH, nothing from the build Mac"
 
 (cd "$RES/upstream/goggles-mods/dist" && shasum -a 256 -c SHA256SUMS.txt >/dev/null) || die "receiver checksums"
@@ -54,30 +57,46 @@ helper() {
     GL_LIBUSB="$RES/lib/libusb-1.0.dylib" SHRAMKO_ADB="$RES/bin/adb" SHRAMKO_FFMPEG="$RES/bin/ffmpeg" \
     "$RES/python/bin/python3" -B -s -u "$@"
 }
-helper "$RES/backend/gl_backend.py" --help >/dev/null || die "gl_backend.py --help"
-helper "$HERE/check_core.py" "$RES" || die "the helper does not find its core, pyusb or libusb in the app"
+backend() {
+  if [ "$ENGINE" = python ]; then helper "$RES/backend/gl_backend.py" "$@"; return; fi
+  env -i HOME="$WORK" TMPDIR="$WORK" PATH="/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 \
+    GL_UPSTREAM="$RES/upstream" SHRAMKO_ADB="$RES/bin/adb" "$APP/Contents/MacOS/gl-engine" "$@"
+}
+if [ "$ENGINE" = python ]; then
+  backend --help >/dev/null || die "gl_backend.py --help"
+  helper "$HERE/check_core.py" "$RES" || die "the helper does not find its core, pyusb or libusb in the app"
 
-code=0
-"$APP/Contents/MacOS/gl-capture" 2> "$WORK/capture.txt" || code=$?
-[ "$code" = 2 ] && grep -q '^gl-capture: ' "$WORK/capture.txt" || die "gl-capture: exit $code, $(cat "$WORK/capture.txt")"
-echo "ok  gl-capture answers: $(cat "$WORK/capture.txt")"
+  code=0
+  "$APP/Contents/MacOS/gl-capture" 2> "$WORK/capture.txt" || code=$?
+  [ "$code" = 2 ] && grep -q '^gl-capture: ' "$WORK/capture.txt" \
+    || die "gl-capture: exit $code, $(cat "$WORK/capture.txt")"
+  echo "ok  gl-capture answers: $(cat "$WORK/capture.txt")"
+else
+  [ ! -e "$RES/python" ] && [ ! -e "$RES/backend" ] || die "Python is in an app that does not use it"
+  "$RES/bin/adb" version >/dev/null || die "the adb in the app does not run"
+  code=0
+  backend no-such-command > "$WORK/usage.txt" 2>&1 || code=$?      # refused before it looks for goggles
+  [ "$code" = 1 ] && grep -q '"code":"bad_options"' "$WORK/usage.txt" \
+    || { cat "$WORK/usage.txt"; die "gl-engine does not answer (exit $code)"; }
+  echo "ok  gl-engine answers; adb comes from the app"
+fi
 
 cmp -s "$RES/community.json" "$(dirname "$0")/../../gui/ui/community/snapshot.json" \
   || die "the list of people in the app is not this repository's"
 echo "ok  the list of people is in the app"
 
 if [ -n "${CI:-}" ]; then
-  helper "$RES/backend/gl_backend.py" detect > "$WORK/detect.txt" 2>&1 || { cat "$WORK/detect.txt"; die "detect"; }
-  grep -q '"event":"device","connected":false' "$WORK/detect.txt" || { cat "$WORK/detect.txt"; die "detect"; }
-  echo "ok  helper detect: libusb looked, no goggles here"
+  backend detect > "$WORK/detect.txt" 2>&1 || { cat "$WORK/detect.txt"; die "detect"; }
+  grep '"event":"device"' "$WORK/detect.txt" | grep -q '"connected":false' || { cat "$WORK/detect.txt"; die "detect"; }
+  echo "ok  helper detect: it looked, no goggles here"
 
   # The window gone (quit, crash, Force Quit) = its end of the helper's stdin closes: the helper must end by itself.
   # Until then a second copy is refused. There are no goggles here, so the helper only waits for them.
-  helper "$RES/backend/gl_backend.py" --watch-parent run --source test < <(sleep 8) > "$WORK/gone.txt" 2>&1 &
+  backend --watch-parent run --source test < <(sleep 8) > "$WORK/gone.txt" 2>&1 &
   waiting=$!
   for _ in $(seq 30); do grep -q '"state":"waiting_usb"' "$WORK/gone.txt" && break; sleep 0.2; done
   code=0
-  helper "$RES/backend/gl_backend.py" run --source test > "$WORK/second.txt" 2>&1 || code=$?
+  backend run --source test > "$WORK/second.txt" 2>&1 || code=$?
   [ "$code" = 3 ] && grep -q '"code":"second_copy"' "$WORK/second.txt" \
     || { cat "$WORK/second.txt"; die "a second copy was not refused (exit $code)"; }
   for _ in $(seq 60); do kill -0 "$waiting" 2>/dev/null || break; sleep 0.5; done

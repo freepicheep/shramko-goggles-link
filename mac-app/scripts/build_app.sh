@@ -2,19 +2,20 @@
 # Builds "Shramko Goggles Link.app" into dist/, with the core of this repository (orchestrator/, eyepiece-pc/,
 # goggles-mods/dist) and its version.
 #
-#   scripts/build_app.sh              build, fetch Python and pyusb if they are not there yet
-#   scripts/build_app.sh --offline    build without any download (both must already be in build/)
+#   scripts/build_app.sh              build, with gl-engine (swift-core/) as the app's helper; downloads nothing
 #   scripts/build_app.sh --no-tests   the tests ran already (CI runs them as steps of their own)
-#   scripts/build_app.sh --swift-engine   with gl-engine (swift-core/) in place of Python, pyusb, ffmpeg and libusb.
-#                                     Not tried on goggles yet; downloads nothing
+#   scripts/build_app.sh --python-engine  with the Python helper (backend/), pyusb, ffmpeg and libusb in place of
+#                                     gl-engine; fetches Python and pyusb if they are not there yet
+#   scripts/build_app.sh --python-engine --offline   without any download (both must already be in build/)
 #
-# Needs: Xcode or the Command Line Tools (swift). Python comes from python-build-standalone, is checked
-# against a pinned SHA-256 and goes into the app, so the app needs no Python on the Mac it runs on.
-# SHRAMKO_MAC_DEPS names a folder with ffmpeg, adb, libusb-1.0.dylib and libusb-COPYING.txt to put into the app:
-# the pinned downloads of packaging/macos (fetch_deps.py, deps.lock), as .github/workflows/macos.yml does.
-# Without it: libusb and adb are copied from Homebrew on the build Mac into the app
-# (brew install libusb; brew install --cask android-platform-tools), and
-# ffmpeg is built from source by scripts/build_ffmpeg.sh (takes a few minutes the first time).
+# Needs: Xcode or the Command Line Tools (swift), and adb in Homebrew, which is copied into the app
+# (brew install --cask android-platform-tools).
+# SHRAMKO_MAC_DEPS names a folder with the tools to put into the app instead: adb, and for the Python helper also
+# ffmpeg, libusb-1.0.dylib and libusb-COPYING.txt. These are the pinned downloads of packaging/macos (fetch_deps.py,
+# deps.lock), as .github/workflows/macos.yml uses them.
+# Python helper only: Python comes from python-build-standalone, is checked against a pinned SHA-256 and goes into
+# the app; libusb is copied from Homebrew (brew install libusb), and ffmpeg is built from source by
+# scripts/build_ffmpeg.sh (takes a few minutes the first time).
 # With all of them inside, the app needs nothing installed on the Mac it runs on.
 #
 # Part of Goggles Link for Mac (AGPL-3.0-or-later), built on Shramko Goggles Link.
@@ -36,7 +37,7 @@ RES="$APP/Contents/Resources"
 PYDEPS="$ROOT/build/pydeps"
 OFFLINE=0
 TESTS=1
-ENGINE=python
+ENGINE=swift
 
 say() { printf '\n== %s\n' "$1"; }
 die() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
@@ -45,7 +46,7 @@ for option in "$@"; do
   case "$option" in
     --offline) OFFLINE=1 ;;
     --no-tests) TESTS=0 ;;
-    --swift-engine) ENGINE=swift ;;
+    --python-engine) ENGINE=python ;;
     *) die "unknown option: $option" ;;
   esac
 done
@@ -53,7 +54,9 @@ done
 DEPS="${SHRAMKO_MAC_DEPS:-}"
 if [ -n "$DEPS" ]; then
   DEPS="$(cd "$DEPS" && pwd)" || die "SHRAMKO_MAC_DEPS is not a folder"
-  for file in ffmpeg adb libusb-1.0.dylib libusb-COPYING.txt; do
+  NEEDED=(adb)
+  [ "$ENGINE" = swift ] || NEEDED+=(ffmpeg libusb-1.0.dylib libusb-COPYING.txt)
+  for file in "${NEEDED[@]}"; do
     [ -f "$DEPS/$file" ] || die "$file is not in SHRAMKO_MAC_DEPS ($DEPS)"
   done
 fi

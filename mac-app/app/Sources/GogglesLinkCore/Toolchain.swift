@@ -7,7 +7,7 @@ public struct Toolchain: Equatable, Sendable {
     }
 
     public let paths: [Tool: String]
-    /// `gl-engine`, in an app built with `--swift-engine`: it takes the place of Python, its backend, pyusb,
+    /// `gl-engine`, in an app built without `--python-engine`: it takes the place of Python, its backend, pyusb,
     /// ffmpeg and libusb.
     public let engine: String?
 
@@ -93,7 +93,7 @@ public struct ToolLocator: Sendable {
     }
 
     public func locate() -> Toolchain {
-        // Next to the app's own program; only a build with --swift-engine has it.
+        // Next to the app's own program; a build with --python-engine does not have it.
         let engine = resources.map { "\($0)/../MacOS/gl-engine" }.flatMap { exists($0) ? $0 : nil }
         // The Python backend needs the sources of the core, the engine only the files for the goggles.
         let upstream = engine == nil
