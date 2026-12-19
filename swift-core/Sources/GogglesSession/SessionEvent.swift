@@ -33,6 +33,8 @@ public struct SessionProblem: Error, Equatable, Sendable {
         case gogglesLost = "goggles_lost"
         case tinkerglass
         case usbBusy = "usb_busy"
+        /// Windows has no driver for the goggles' USB link yet.
+        case noDriver = "no_driver"
         case gogglesSilent = "goggles_silent"
         case badOptions = "bad_options"
         case uninstallFailed = "uninstall_failed"
@@ -58,7 +60,7 @@ public struct ConnectedDevice: Equatable, Sendable {
     }
 }
 
-public enum SessionEvent: Sendable {
+public enum SessionEvent: Equatable, Sendable {
     case state(SessionState)
     case log(String)
     /// What the user must not miss.

@@ -17,6 +17,11 @@ public struct StreamOptions: Sendable {
 public struct StreamNumbers: Equatable, Sendable {
     public let sendFPS, shownFPS, latencyP50, latencyP95: Double
     public let line: String
+
+    public init(sendFPS: Double, shownFPS: Double, latencyP50: Double, latencyP95: Double, line: String) {
+        (self.sendFPS, self.shownFPS, self.latencyP50, self.latencyP95) = (sendFPS, shownFPS, latencyP50, latencyP95)
+        self.line = line
+    }
 }
 
 public struct HealthReading: Sendable {
