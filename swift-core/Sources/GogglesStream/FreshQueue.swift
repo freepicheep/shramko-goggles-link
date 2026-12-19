@@ -26,7 +26,7 @@ struct FreshQueue<Picture: Sendable>: Sendable {
     private static var latePeriods: Double { 2 }
     private static var askAgainEvery: Double { 1 }
 
-    private let period: Double
+    private var period: Double
     private let picturesPerKey: Int
     private let longestWait: Double
     private var entries: [Entry] = []
@@ -45,6 +45,9 @@ struct FreshQueue<Picture: Sendable>: Sendable {
         longestWait = 2 * max(keyframeSeconds, 1)
         lastPut = now
     }
+
+    /// Another distance between pictures, which decides what is late.
+    mutating func expect(fps: Int) { period = 1 / Double(fps) }
 
     mutating func put(_ picture: Picture, isKey: Bool, at time: Double) {
         lastPut = time

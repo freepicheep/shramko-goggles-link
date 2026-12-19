@@ -1,7 +1,16 @@
 // swift-tools-version: 6.0
-// The shared Swift core of Shramko Goggles Link (AGPL-3.0-or-later). No AppKit, no IOKit: the USB
-// transport, the screen capture and the encoder are handed in by each platform's app.
+// The shared Swift core of Shramko Goggles Link (AGPL-3.0-or-later): everything but the screen capture and the
+// encoder, which each platform's app hands in.
 import PackageDescription
+
+// The Mac has SHA-256 in the system and builds without downloading anything.
+#if os(macOS)
+let packages: [Package.Dependency] = []
+let hashing: [Target.Dependency] = []
+#else
+let packages: [Package.Dependency] = [.package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0")]
+let hashing: [Target.Dependency] = [.product(name: "Crypto", package: "swift-crypto")]
+#endif
 
 let package = Package(
     name: "GogglesCore",
@@ -13,13 +22,19 @@ let package = Package(
         .library(name: "GogglesStream", targets: ["GogglesStream"]),
         .library(name: "GogglesSession", targets: ["GogglesSession"]),
     ],
+    dependencies: packages,
     targets: [
         // Bytes in, values out: DUML, the Eyepiece protocol, the device table; and the Stop signal.
         .target(name: "GogglesProtocol"),
         // Find the goggles, read who they are, switch service mode on. Talks through `BulkLink`.
-        .target(name: "GogglesUSB", dependencies: ["GogglesProtocol"]),
+        .target(name: "GogglesUSB", dependencies: ["GogglesProtocol", "CWindowsUSB"]),
+        // The calls to Windows that Swift cannot import. Empty on every other system.
+        .target(name: "CWindowsUSB", linkerSettings: [
+            .linkedLibrary("cfgmgr32", .when(platforms: [.windows])), .linkedLibrary("winusb", .when(platforms: [.windows])),
+            .linkedLibrary("advapi32", .when(platforms: [.windows])), .linkedLibrary("ole32", .when(platforms: [.windows])),
+        ]),
         // Install, stop and remove the receiver over adb, with every safety check.
-        .target(name: "GogglesDeploy", dependencies: ["GogglesProtocol"]),
+        .target(name: "GogglesDeploy", dependencies: ["GogglesProtocol"] + hashing),
         // Send the picture, read the head pose, keep the goggles' watchdog informed.
         .target(name: "GogglesStream", dependencies: ["GogglesProtocol"]),
         // One whole run: goggles on USB, service mode, receiver, picture, checked stop.

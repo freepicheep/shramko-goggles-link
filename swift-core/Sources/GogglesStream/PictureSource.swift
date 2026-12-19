@@ -16,6 +16,13 @@ public protocol PictureSource: AnyObject, Sendable {
     func stop()
     /// One dark key picture with this text on it.
     func stillPicture(saying text: String) -> [UInt8]?
+    /// For a source that makes a picture only when the screen changes, where a low rate says nothing: whether it
+    /// kept up since the last call. nil = pictures come at a steady rate, which is what counts.
+    func keptUp() -> Bool?
+}
+
+extension PictureSource {
+    public func keptUp() -> Bool? { nil }
 }
 
 /// Why a source gives no more pictures.
@@ -62,6 +69,9 @@ public final class PictureSink: Sendable {
 
     /// 64 x 36 grey values of the picture, about once a second.
     public func deliver(thumbnail: [UInt8]) { arrivals.with { $0.thumbnail = thumbnail } }
+
+    /// Pictures cannot come faster than this: the screen's own rate is below the stream's.
+    public func expect(fps: Int) { arrivals.with { $0.queue.expect(fps: fps) } }
 
     public func fail(_ failure: SourceFailure) {
         arrivals.with { $0.failure = $0.failure ?? failure }

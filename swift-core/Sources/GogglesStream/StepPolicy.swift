@@ -1,8 +1,9 @@
 // Part of Shramko Goggles Link (AGPL-3.0-or-later).
 import Foundation
 
-/// Takes frames, then bitrate, off a Mac that cannot keep up, and gives them back when it can again.
-/// Ported from StepPolicy in eyepiece-pc/autotune.py, for a screen capture with Apple's encoder.
+/// Takes frames, then bitrate, off a computer that cannot keep up, and gives them back when it can again.
+/// Ported from StepPolicy in eyepiece-pc/autotune.py, for a screen capture with Apple's encoder and for the Windows
+/// capture helper.
 struct StepPolicy {
     struct Step: Equatable {
         let fps: Int
@@ -15,6 +16,8 @@ struct StepPolicy {
         let sendFPS: Double
         let lateDropped: Int
         let isPaused: Bool
+        /// `PictureSource.keptUp`.
+        var keptUp: Bool?
     }
 
     private enum Rule {
@@ -35,7 +38,7 @@ struct StepPolicy {
     private var bigPictureFactor = 1.0
     private var lastChange: Double?
     private var lowRates: [Double] = []
-    private var lowBar = 0.0, lowHadLate = false
+    private var lowBar = 0.0, lowHadLate = false, lowWasBusy = false
     private var stableSince: Double?
     private var pictureConfirmed = false
     private var holdUntil = 0.0
@@ -97,15 +100,19 @@ struct StepPolicy {
             return
         }
         let fps = Double(numbers.fps), isAtBottomRate = numbers.fps <= Rule.lowFPS
-        let bar = hasLate ? Rule.lowShareWhenLate * fps : isAtBottomRate ? 0 : Rule.lowShare * fps
+        let bar = switch window.keptUp {
+        case true?: 0.0
+        case false?: Rule.lowShareWhenLate * fps
+        case nil: hasLate ? Rule.lowShareWhenLate * fps : isAtBottomRate ? 0 : Rule.lowShare * fps
+        }
         let isLow = window.sendFPS < bar
         if isLow {
-            (lowBar, lowHadLate) = (bar, hasLate)
+            (lowBar, lowHadLate, lowWasBusy) = (bar, hasLate, window.keptUp == false)
             lowRates.append(window.sendFPS)
         } else {
             lowRates = []
         }
-        if isLow || (isAtBottomRate && window.sendFPS < Rule.lowShareWhenLate * fps) {
+        if isLow || (window.keptUp == nil && isAtBottomRate && window.sendFPS < Rule.lowShareWhenLate * fps) {
             stableSince = nil
         } else if stableSince == nil {
             stableSince = now
@@ -117,6 +124,7 @@ struct StepPolicy {
         let rates = lowRates.suffix(Rule.lowWindows), old = numbers, left = level
         let why = "low send fps \(decimal(rates.reduce(0, +) / Double(rates.count), 1))/\(decimal(lowBar, 0))"
             + (lowHadLate ? " with late pictures" : "") + " over \(Rule.lowWindows) windows of \(decimal(Rule.windowSeconds, 0)) s"
+            + (lowWasBusy ? ", the capture helper busy (>= 85 % of the time)" : "")
         level += 1
         var fails = 0
         if let up = lastUp {

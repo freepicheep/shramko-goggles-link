@@ -118,6 +118,6 @@ struct CommandLineTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         try content?.write(to: folder.appendingPathComponent("panel-state.json"), atomically: true, encoding: .utf8)
-        #expect(Engine.analogWasSeen(home: home) == expected)
+        #expect(AnalogPanel.sawAnalog(home: home) == expected)
     }
 }

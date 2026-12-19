@@ -184,21 +184,24 @@ public final class GogglesConnection {
     }
 
     /// Tries `body` on every link that can be opened until one gives a value. When another program holds
-    /// all of them, that is the error.
+    /// all of them, or no driver is there, that is the error.
     private func eachOpenLink<T>(_ body: (Candidate) throws -> T?) throws -> T? {
-        var busy: USBError?, opened = false
+        var problem: USBError?, opened = false
         for candidate in candidates {
             do {
                 try candidate.link.open()
             } catch {
-                if case .busy = error { busy = error }
+                switch error {
+                case .busy, .noDriver: problem = error
+                case .gone, .writeTimedOut, .unusable: break
+                }
                 continue
             }
             opened = true
             defer { candidate.link.close() }
             if let value = try body(candidate) { return value }
         }
-        if !opened, let busy { throw busy }
+        if !opened, let problem { throw problem }
         return nil
     }
 

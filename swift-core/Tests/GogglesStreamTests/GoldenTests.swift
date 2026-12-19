@@ -37,9 +37,9 @@ struct GoldenStreamTests {
         }
     }
 
-    @Test func whenTheQualitySteps() {
+    @Test(arguments: ["policy", "policy_screen"]) func whenTheQualitySteps(source: String) {
         var steps = 0
-        for (n, one) in cases("policy", as: [String: Any].self).enumerated() {
+        for (n, one) in cases(source, as: [String: Any].self).enumerated() {
             var policy = StepPolicy(fps: one["fps"] as! Int, megabits: one["mbit"] as! Double)
             policy.sessionStarted(at: 10)
             for (i, step) in (one["steps"] as! [[Any]]).enumerated() {
@@ -47,7 +47,8 @@ struct GoldenStreamTests {
                 if step[1] as! Bool { policy.pictureConfirmed(at: now) }
                 let isBig = step[5] as! Bool
                 let got = isBig ? policy.pictureWasTooBig(at: now)
-                    : policy.judge(.init(sendFPS: step[2] as! Double, lateDropped: step[3] as! Int, isPaused: step[4] as! Bool), at: now)
+                    : policy.judge(.init(sendFPS: step[2] as! Double, lateDropped: step[3] as! Int, isPaused: step[4] as! Bool,
+                                         keptUp: step.count > 7 ? step[7] as? Bool : nil), at: now)
                 let python = step[6] as? [Any]
                 let same = got?.fps == python?[0] as? Int && (python == nil || (abs(got!.megabits - (python![1] as! Double)) < 1e-5
                     && (isBig || got!.reason == python![2] as! String)))

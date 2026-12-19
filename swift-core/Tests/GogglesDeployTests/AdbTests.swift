@@ -47,6 +47,7 @@ struct AdbTests {
         }
     }
 
+    #if !os(Windows)        // a shell script
     // MARK: - With a stand-in program
 
     /// A shell script in adb's place. It writes every call into `calls`.
@@ -134,4 +135,5 @@ struct AdbTests {
             Issue.record("\(error)")
         }
     }
+    #endif
 }

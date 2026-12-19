@@ -1,5 +1,8 @@
 // Part of Shramko Goggles Link (AGPL-3.0-or-later).
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 /// The user's Stop, and the clock every wait goes through.
 ///
@@ -14,7 +17,22 @@ public final class StopSignal: SessionClock, @unchecked Sendable {
     /// - Parameter shielded: for a sequence that nothing may interrupt from its start.
     public init(shielded: Bool = false) { isShielded = shielded }
 
+    #if os(Windows)
+    /// Foundation's uptime moves in steps of up to 16 ms there, and pictures are 10 ms apart.
+    public var now: Double {
+        var ticks = LARGE_INTEGER()
+        QueryPerformanceCounter(&ticks)
+        return Double(ticks.QuadPart) / Self.ticksPerSecond
+    }
+
+    private static let ticksPerSecond: Double = {
+        var ticks = LARGE_INTEGER()
+        QueryPerformanceFrequency(&ticks)
+        return Double(ticks.QuadPart)
+    }()
+    #else
     public var now: Double { ProcessInfo.processInfo.systemUptime }
+    #endif
 
     public func request() { change { isRequested = true } }
     public func shield() { change { isShielded = true } }

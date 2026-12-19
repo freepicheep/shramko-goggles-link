@@ -1,5 +1,5 @@
 """Records the sender's rules from eyepiece-pc/ on random input: which picture goes out (FreshQueue, as the Windows capture
-helper uses it), the steps in quality (StepPolicy, for a Mac), the pause for heat and the dimming. The Swift tests
+helper uses it), the steps in quality (StepPolicy, for a Mac and for that helper), the pause for heat and the dimming. The Swift tests
 feed the same input and must decide the same.
 
     python3 tests/swift_core/golden_stream.py
@@ -53,14 +53,16 @@ def queue_case(seed):
     return dict(fps=fps, steps=steps)
 
 
-def policy_case(seed):
+def policy_case(seed, screen=False):
+    """`screen`: a source that follows the screen, so its rate jumps about, and says itself how busy it was."""
     r = random.Random(seed)
     fps, mbit = r.choice((50, 100)), r.choice((30.0, 50.0))
     now = 10.0
-    p = autotune.StepPolicy(fps, mbit, encoder='h264_videotoolbox', temps=dict, clock=lambda: now)
+    encoder = 'native' if screen else 'h264_videotoolbox'
+    p = autotune.StepPolicy(fps, mbit, encoder=encoder, temps=dict, clock=lambda: now)
     p.session_start('desktop')
     cur, late, over, out, share = (fps, mbit), 0, 0, [], 1.0
-    confirmed = False
+    confirmed, load = False, 0.3
     for i in range(400):
         now = round(now + 3.0, 3)
         if not confirmed and i == 2:
@@ -72,7 +74,13 @@ def policy_case(seed):
         paused = r.random() < 0.01
         big = r.random() < 0.003
         stats = dict(sent_prev=i, send_fps=round(cur[0] * share, 2), stale_dropped=late, paused=paused,
-                     capture='avfoundation', encoder='h264_videotoolbox', idr_over_cap=over)
+                     capture='avfoundation', encoder=encoder, idr_over_cap=over)
+        kept_up = None
+        if screen:
+            if r.random() < 0.06:
+                load = r.choice((0.1, 0.3, 0.84, 0.85, 0.97, None))
+            stats.update(capture='native', capture_on_change=True, helper_busy=load)
+            kept_up = load is None or load < autotune.STEP_BUSY_FRAC
         if big:
             over += 1
             stats['idr_over_cap'] = over
@@ -84,7 +92,7 @@ def policy_case(seed):
             cur, late = (got[0], got[1]), 0         # a new encoder counts from 0
             why = re.sub(r' -> \d+ fps [\d.]+ Mbit/s$', '', got[2].partition(': ')[2])
             step = [got[0], round(got[1], 6), '' if big else why.replace(', GPU no reading', '')]
-        out.append([now, i == 2, stats['send_fps'], stats['stale_dropped'], paused, big, step])
+        out.append([now, i == 2, stats['send_fps'], stats['stale_dropped'], paused, big, step] + ([kept_up] if screen else []))
     return dict(fps=fps, mbit=mbit, steps=out)
 
 
@@ -124,6 +132,7 @@ def dim_case(seed):
 
 def documents():
     return {'stream.json': dict(queue=[queue_case(i) for i in range(16)], policy=[policy_case(i) for i in range(24)],
+                                policy_screen=[policy_case(i, screen=True) for i in range(24)],
                                 health=[health_case(i) for i in range(6)], dim=[dim_case(i) for i in range(6)])}
 
 

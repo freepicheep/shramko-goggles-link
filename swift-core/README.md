@@ -1,7 +1,8 @@
 # The core in Swift
 
-Mac screen → DJI Goggles 3, with head tracking and the checked stop, without Python. The Mac app runs it. Windows and Linux
-run the Python in `orchestrator/` and `eyepiece-pc/`, and its rules are the ones that count.
+Screen → DJI Goggles 3, with head tracking and the checked stop, without Python. The Mac app runs it; on Windows the program in
+[windows-app](../windows-app/README.md) does, which has not run on goggles yet. The released Windows and Linux programs run the
+Python in `orchestrator/` and `eyepiece-pc/`, and its rules are the ones that count.
 
 | Library | What it does | Ported from |
 |---|---|---|
@@ -11,9 +12,10 @@ run the Python in `orchestrator/` and `eyepiece-pc/`, and its rules are the ones
 | `GogglesStream` | keeps the picture going: late pictures, heat, still pictures, lost connections | `eyepiece_pc.py` |
 | `GogglesSession` | one whole run, reported as typed events | `service_mode.py`, `deadman.py`, `gl_session.py` |
 
-Everything that reaches the goggles is here, in three files: `MacUSB.swift`, `Adb.swift` and `ReceiverLink.swift`
-(`tests/test_swift_core_golden.py` checks that). It has only been built on a Mac; another system needs its own `USBBus` and
-`PictureSource`. The Mac's picture comes from `mac-app/app/Sources/GogglesEngine`.
+Everything that reaches the goggles is here: USB in `MacUSB.swift` and `WindowsUSB.swift` (with `CWindowsUSB.c` under it), `Adb.swift`,
+and `ReceiverLink.swift` with its sockets in `Connection.swift` (`tests/test_swift_core_golden.py` checks that). A system brings its
+own `USBBus` and `PictureSource`. The Mac's picture comes from `mac-app/app/Sources/GogglesEngine`, the one on Windows from
+`windows-native/`.
 
 ## Tests
 
@@ -53,5 +55,5 @@ firmware, Intel Macs.
 
 ## Not here
 
-360° video, analog, Goggles 2, Integra and N3, Windows, and the x264 encoder. Where the analog is installed on the goggles,
+360° video, analog, Goggles 2, Integra and N3, and the x264 encoder. Where the analog is installed on the goggles,
 or might be, nothing is written to them.

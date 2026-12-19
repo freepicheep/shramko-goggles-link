@@ -97,42 +97,7 @@ public enum Engine {
     }
 
     private static func options(_ environment: [String: String]) -> Session<MacUSB>.Options {
-        func text(_ name: String) -> String? {
-            environment[name]?.trimmingCharacters(in: .whitespaces).nonEmpty
-        }
-        var options = Session<MacUSB>.Options()
-        options.gogglesName = text("SHRAMKO_GOGGLES")
-        options.healthLimit = text("SHRAMKO_HEALTH_STOP_C").flatMap(Double.init)
-        options.receiver.alwaysSearches = environment["SHRAMKO_SELINUX_SCAN"]?.nonEmpty != nil
-        options.receiver.logsMetrics = environment["SHRAMKO_RX_METRICS"] == "1"
-        let home = URL(fileURLWithPath: environment["HOME"] ?? NSHomeDirectory())
-        options.receiver.analogWasSeen = { analogWasSeen(home: home) }
-        return options
-    }
-
-    /// Whether the Analog FPV panel of this computer ever saw the analog on goggles. A file that cannot be read
-    /// counts as yes.
-    static func analogWasSeen(home: URL) -> Bool {
-        let state = home.appendingPathComponent("ShramkoGogglesLink/analog/panel-state.json")
-        let data: Data
-        do {
-            data = try Data(contentsOf: state)
-        } catch CocoaError.fileReadNoSuchFile {
-            return false
-        } catch {
-            return true
-        }
-        guard let facts = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return true }
-        return ["analog_seen", "keep", "try_up", "power_cycle_unknown", "keep_goggles", "power_cycle_goggles"].contains { name in
-            switch facts[name] {
-            case nil, is NSNull: false
-            case let number as NSNumber: number != 0
-            case let text as String: !text.isEmpty
-            case let list as [Any]: !list.isEmpty
-            case let map as [String: Any]: !map.isEmpty
-            default: true
-            }
-        }
+        .init(environment: environment, home: URL(fileURLWithPath: environment["HOME"] ?? NSHomeDirectory()))
     }
 
     private static func adb(_ environment: [String: String], _ signal: StopSignal) throws -> Adb {

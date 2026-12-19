@@ -53,7 +53,7 @@ final class StreamerTests {
     }
 
     private func wait(_ what: () -> Bool) {
-        for _ in 0..<5000 where !what() { usleep(1000) }
+        for _ in 0..<5000 where !what() { Thread.sleep(forTimeInterval: 0.001) }
     }
 
     @Test func aStreamFromStartToStop() {
@@ -85,7 +85,7 @@ final class StreamerTests {
             me.health.value = "stop"
             me.wait { me.goggles.value[0].pictures.filter { $0.data.starts(with: Array("Paused: goggles".utf8)) }.count > 2 }
             me.health.value = "ok"
-            usleep(100_000)
+            Thread.sleep(forTimeInterval: 0.1)
             me.signal.request()
         }
         #expect(end is Interrupted)
@@ -102,7 +102,7 @@ final class StreamerTests {
             me.source.state.with { ($0.keyRequests, $0.thumbnail) = (0, [10, 90]) }
             me.wait { me.lines.value.contains("The picture changed, resuming it.") }
             me.wait { me.source.state.value.keyRequests > 0 }
-            usleep(20_000)
+            Thread.sleep(forTimeInterval: 0.02)
             me.signal.request()
         }
         #expect(end is Interrupted)
@@ -231,31 +231,19 @@ struct PieceTests {
     }
 
     @Test func tcpLink() throws {
-        let server = socket(AF_INET, SOCK_STREAM, 0)
-        defer { close(server) }
-        var address = sockaddr_in(), length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_addr.s_addr = inet_addr("127.0.0.1")
-        withUnsafeMutablePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                _ = bind(server, $0, length)
-                getsockname(server, $0, &length)
-            }
-        }
-        listen(server, 1)
+        let server = try LocalServer()
         let signal = StopSignal()
-        let link = try TCPLink(port: UInt16(bigEndian: address.sin_port), signal: signal)
-        let client = accept(server, nil, nil)
+        let link = try TCPLink(port: server.port, signal: signal)
+        let client = server.accept()
         try link.send([1, 2, 3])
-        var buffer = [UInt8](repeating: 0, count: 8)
-        #expect(read(client, &buffer, 8) == 3 && buffer.prefix(3) == [1, 2, 3])
-        #expect(write(client, [7, 8] as [UInt8], 2) == 2)
+        #expect(client.read(8) == [1, 2, 3])
+        #expect(client.write([7, 8]) == 2)
         #expect(try link.receive() == [7, 8])
         #expect(try link.receive() == [])
         // The other side takes nothing: a Stop still gets through.
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { signal.request() }
         #expect(throws: Interrupted.self) { try link.send([UInt8](repeating: 0, count: 64 << 20)) }
-        close(client)
+        client.close()
         #expect(throws: LinkLost.self) { while true { _ = try link.receive() } }
     }
 

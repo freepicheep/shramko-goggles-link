@@ -11,6 +11,8 @@ public enum USBError: Error, Equatable, Sendable {
     case writeTimedOut
     /// The interface could not be used for another reason.
     case unusable(String)
+    /// Windows has no driver on the interface that this program can use. The text is for the user.
+    case noDriver(String)
 }
 
 /// One pair of bulk endpoints on one interface of one device.

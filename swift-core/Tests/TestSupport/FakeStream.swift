@@ -30,7 +30,7 @@ final class FakeGoggles: ReceiverLink {
     }
 
     func receive() throws(LinkLost) -> [UInt8] {
-        usleep(1000)
+        Thread.sleep(forTimeInterval: 0.001)
         let (data, isOver) = state.with { state in
             defer { state.answers = [] }
             return (state.answers, state.isClosed || state.fails != nil)
@@ -98,7 +98,7 @@ final class FakeSource: PictureSource {
                                  isKey: isKey)
                 }
                 n += 1
-                usleep(2000)
+                Thread.sleep(forTimeInterval: 0.002)
             }
         }
     }

@@ -316,7 +316,7 @@ public final class Streamer: Sendable {
                 hooks.numbers(window.numbers)
                 if window.isProgress(isPaused: isPaused), !run.isRetrying { hooks.progress() }
                 step = step ?? run.policy.judge(.init(sendFPS: window.numbers.sendFPS, lateDropped: queue.dropped,
-                                                      isPaused: isPaused), at: now)
+                                                      isPaused: isPaused, keptUp: source.keptUp()), at: now)
             }
             if let step {
                 // Only the encoder starts again; the connection stays and hears the new rate first.
