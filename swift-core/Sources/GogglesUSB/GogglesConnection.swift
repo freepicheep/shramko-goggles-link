@@ -73,6 +73,9 @@ public final class GogglesConnection {
     }
 
     public let device: USBDeviceDescription
+    /// Neither the name nor the interfaces say whether these are Goggles 3 or an Integra. They are asked every time a link is
+    /// opened, before anything else, and only their own exact answer counts.
+    public let asksForModel: Bool
     private let candidates: [Candidate]
     private let clock: any SessionClock
 
@@ -87,8 +90,10 @@ public final class GogglesConnection {
         static let switchReply = 150, switchWait = 5.0
     }
 
-    public init(device: USBDeviceDescription, links: [any BulkLink], clock: any SessionClock) {
+    /// - Parameter isOnly: no other DJI device is connected.
+    public init(device: USBDeviceDescription, links: [any BulkLink], isOnly: Bool = false, clock: any SessionClock) {
         self.device = device
+        asksForModel = isOnly && device.mayBeGoggles3OrIntegra
         self.clock = clock
         let known: GogglesModel? = device.verdict == .goggles3 ? .goggles3 : nil
         candidates = links.map { Candidate($0, model: known) }
@@ -96,7 +101,7 @@ public final class GogglesConnection {
 
     /// Opens the chosen device of a bus. Sends nothing.
     public convenience init(on bus: some USBBus, named name: String? = nil, clock: any SessionClock) throws {
-        let device = try bus.devices().chooseGoggles(named: name)
+        let devices = try bus.devices(), device = try devices.chooseGoggles(named: name)
         var links: [any BulkLink] = []
         for endpoints in Duml.endpoints {
             for interface in device.interfaces.sorted(by: { $0.number < $1.number })
@@ -104,7 +109,7 @@ public final class GogglesConnection {
                 links.append(try bus.link(to: device, interface: interface.number, endpoints: endpoints))
             }
         }
-        self.init(device: device, links: links, clock: clock)
+        self.init(device: device, links: links, isOnly: devices.count == 1, clock: clock)
     }
 
     // MARK: - Public
@@ -114,7 +119,28 @@ public final class GogglesConnection {
 
     /// Asks the goggles who they are. Changes nothing on them.
     public func identify() throws -> Identification {
-        if let refusal = refusalByName { return refusal }
+        if let knownRefusal { return knownRefusal }
+        if asksForModel {
+            do { return try askForModel() } catch USBError.noDriver { return unreadable("Nothing was sent to them") }
+        }
+        return try askAllLinks() ?? .silent
+    }
+
+    /// Such a device is not waited for: silent ones would be asked again and again, and they may be an Integra.
+    private func askForModel() throws -> Identification {
+        if let answer = try askAllLinks() { return answer }
+        return unreadable(candidates.contains { $0.model == .goggles3 }
+            ? "They answered as Goggles 3, but not to the handshake that was sent next" : "Only the question for their model was sent to them")
+    }
+
+    private func unreadable(_ sent: String) -> Identification {
+        .refused(name: device.productName, why: "Their USB name and interfaces do not say whether they are Goggles 3 or Goggles Integra, "
+                 + "and their model could not be read. \(sent). Goggles 3 that were switched on by charging can show on USB like this: "
+                 + "switch them on with the power button and start again.")
+    }
+
+    /// nil when nobody answered.
+    private func askAllLinks() throws -> Identification? {
         var refusal: Identification?
         let found = try eachOpenLink { candidate -> GogglesAnswer? in
             switch try verify(candidate) {
@@ -124,13 +150,13 @@ public final class GogglesConnection {
             }
             return nil
         }
-        return found.map(Identification.goggles3) ?? refusal ?? .silent
+        return found.map(Identification.goggles3) ?? refusal
     }
 
     /// Switches temporary service mode on (undone by a restart of the goggles). True when the goggles
     /// left the bus to come back with it. Asks who they are again first, on the link it then uses.
     public func enableServiceMode(log: (String) -> Void) throws -> Bool {
-        guard refusalByName == nil else { return false }
+        guard knownRefusal == nil else { return false }
         return try eachOpenLink { candidate -> Bool? in
             let name = "interface \(candidate.link.interface)"
             switch try verify(candidate) {
@@ -148,8 +174,9 @@ public final class GogglesConnection {
 
     // MARK: - Steps
 
-    private var refusalByName: Identification? {
-        guard case .other(let model) = device.verdict else { return nil }
+    /// What is known without asking: another model.
+    public var knownRefusal: Identification? {
+        guard !asksForModel, case .other(let model) = device.verdict else { return nil }
         return Self.refused(model, shownAs: device.productName)
     }
 
@@ -215,7 +242,7 @@ public final class GogglesConnection {
     /// A device whose name says nothing, or a link that may be another device's, gets exactly one identity request, and nothing
     /// else before its answer.
     private func model(of candidate: Candidate) throws -> GogglesModel? {
-        if candidate.wasAsked || (candidate.model != nil && candidate.link.isProven) { return candidate.model }
+        if !asksForModel, candidate.wasAsked || (candidate.model != nil && candidate.link.isProven) { return candidate.model }
         candidate.wasAsked = true
         candidate.model = nil
         try candidate.link.write(Duml.identityRequest(), timeoutMilliseconds: Timing.write)
@@ -225,6 +252,7 @@ public final class GogglesConnection {
             if data.isEmpty { break }
             reply += data
             candidate.model = Duml.model(inIdentityReply: reply)
+            if asksForModel, candidate.model == .goggles3, !Duml.saysGoggles3(identityReply: reply) { candidate.model = nil }
         }
         return candidate.model
     }

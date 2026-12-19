@@ -73,6 +73,16 @@ public struct USBDeviceDescription: Equatable, Sendable {
                    interfaces: Dictionary(interfaces.map { ($0.number, $0.tag) }, uniquingKeysWith: { $1 }))
     }
 
+    /// Goggles 3 that were switched on by charging show on USB exactly like an Integra: "e3t-<serial>" and these interfaces. Only
+    /// their answer to the identity request can tell (found on a PC, 2026-12-13).
+    public var mayBeGoggles3OrIntegra: Bool {
+        let name = productName.prefix { $0 != "-" }.filter { $0 != " " }.lowercased()
+        var tags = Dictionary(interfaces.map { ($0.number, $0.tag) }, uniquingKeysWith: { $1 })
+        // The second half of the network interface, which Windows does not list.
+        if tags[1] == .serial { tags[1] = nil }
+        return name == "e3t" && tags == [0: .rndis, 2: .storage, 3: .bulk, 4: .bulk, 5: .bulk, 6: .bulk, 7: .bulk]
+    }
+
     /// An Android debug interface is there, so service mode is on already.
     public var isInServiceMode: Bool { interfaces.contains { $0.tag == .adb } }
 

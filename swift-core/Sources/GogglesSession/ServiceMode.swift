@@ -127,10 +127,7 @@ struct ServiceMode<Bus: USBBus> {
         do { try bus.checkForAssistant() } catch USBError.assistantRuns(let text) { throw SessionProblem(.assistantOpen, text) }
         do {
             let goggles = try GogglesConnection(on: bus, named: name, clock: clock)
-            // Known by its name: this sends nothing either.
-            if case .other = goggles.device.verdict, case .refused(let name, let why) = try goggles.identify() {
-                throw Self.notGoggles3(name, why)
-            }
+            if case .refused(let name, let why) = goggles.knownRefusal { throw Self.notGoggles3(name, why) }
             return goggles
         } catch SelectionError.twoGoggles(let names) {
             throw Self.twoGoggles(names)

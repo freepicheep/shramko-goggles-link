@@ -20,6 +20,7 @@ import device_profiles  # noqa: E402
 import duml  # noqa: E402
 import ep_protocol as ep  # noqa: E402
 import goggles_usb  # noqa: E402
+import hand_over  # noqa: E402
 from types import SimpleNamespace  # noqa: E402
 
 OUT = REPO / 'swift-core' / 'Tests' / 'GogglesProtocolTests' / 'Golden'
@@ -44,7 +45,21 @@ def duml_cases():
         handshake=[p.hex() for p in plan['handshake']], service_mode=plan['enable'].hex(),
         identity=duml.identity_pkt().hex(), endpoints=[[p.ep_out, p.ep_in | 0x80] for p in plan['ports']],
         replies=[dict(data=b.hex(), body=duml.reassemble(b).hex(), version=duml.parse_version(b),
-                      model=duml.parse_identity(b)) for b in blobs])
+                      model=duml.parse_identity(b)) for b in blobs],
+        strict_identities=[dict(data=b.hex(), goggles3=hand_over.says_goggles3(b, 0x2700)) for b in identity_replies()])
+
+
+def identity_replies():
+    """Answers to the identity request 0x2700 of a device whose USB name says no model: only the first few count."""
+    def answer(text=b'E3T ZV902', status=b'\x00', dst=0x2A, seq=0x2700, ack=0x80, sender=0x3C, cmd=(0, 0xFF)):
+        return duml.make_pkt(dst, *cmd, status + text, ack, seq, sender=sender)
+    good = answer()
+    yield from (good, answer(ack=0xC0), answer(b'E3T ZV902 V1.0'), answer(b'E3T ZV902\x00ZV901'), b'\x55noise' + good + b'\x55',
+                answer(seq=1) + good, answer(b'E3T ZV901') + good, good + answer(b'E3T ZV901'))
+    yield from (b'', b'E3T ZV902', good[:-1], good[:-1] + bytes([good[-1] ^ 1]), good[:3] + bytes([good[3] ^ 1]) + good[4:],
+                answer(b'e3t zv902'), answer(b'E3T ZV9021'), answer(b' E3T ZV902'), answer(b'E3T ZV902 ZV901'), answer(b'E3T ZV900'),
+                answer(status=b'\x01'), answer(status=b'', text=b''), answer(dst=0x0A), answer(seq=0x2701), answer(ack=0x40),
+                answer(sender=0x1C), answer(cmd=(0, 0xFE)), answer(b'WM902'))
 
 
 def profile_cases():

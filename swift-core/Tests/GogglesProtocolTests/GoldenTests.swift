@@ -32,6 +32,11 @@ struct DumlGoldenTests {
         let serviceMode, identity: String
         let endpoints: [[UInt8]]
         let replies: [Reply]
+        struct Identity: Decodable {
+            let data: String
+            let goggles3: Bool
+        }
+        let strictIdentities: [Identity]
     }
 
     let file: File
@@ -53,6 +58,13 @@ struct DumlGoldenTests {
             let found = Duml.describe(handshakeReply: data)
             #expect([found?.id, found?.firmware] == reply.version, "\(reply.data)")
             #expect(Duml.model(inIdentityReply: data)?.rawValue == reply.model, "\(reply.data)")
+        }
+    }
+
+    @Test func onlyTheGogglesOwnAnswerSaysGoggles3() {
+        #expect(file.strictIdentities.filter(\.goggles3).count >= 5 && file.strictIdentities.filter { !$0.goggles3 }.count >= 15)
+        for identity in file.strictIdentities {
+            #expect(Duml.saysGoggles3(identityReply: bytes(identity.data)) == identity.goggles3, "\(identity.data)")
         }
     }
 

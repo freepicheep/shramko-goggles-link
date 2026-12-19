@@ -136,6 +136,45 @@ public enum Duml {
         return nil
     }
 
+    /// Whether this is the goggles' own answer to exactly this identity request, and it says Goggles 3. For a device whose USB name
+    /// says nothing: a whole packet with correct checksums, from the node that was asked, and nothing like it.
+    public static func saysGoggles3(identityReply data: [UInt8], sequence: UInt16 = 0x2700) -> Bool {
+        guard let reply = packets(in: data).first(where: {
+            $0.sender == identityReceiver && $0.receiver == host && $0.sequence == sequence && $0.isReply && $0.kind == .identity
+                && $0.payload.first == 0
+        }) else { return false }
+        let text = Array(reply.payload.dropFirst().prefix { $0 != 0 }), name = Array("E3T ZV902".utf8)
+        guard text.starts(with: name), text.count == name.count || text[name.count] == UInt8(ascii: " ") else { return false }
+        return GogglesModel(identifiedIn: printable(text)) == .goggles3
+    }
+
+    private struct Packet {
+        let sender, receiver: UInt8
+        let sequence: UInt16
+        let isReply: Bool
+        let kind: Kind
+        let payload: [UInt8]
+    }
+
+    /// The packets with correct checksums; everything between them is skipped.
+    private static func packets(in data: [UInt8]) -> [Packet] {
+        var out: [Packet] = [], i = 0
+        while i + 11 <= data.count {
+            let length = Int(data[i + 1]) | Int(data[i + 2] & 3) << 8, end = i + length
+            guard data[i] == 0x55, data[i + 2] >> 2 == 1, length >= 13, end <= data.count, crc8(data[i..<(i + 3)]) == data[i + 3],
+                  crc16(data[i..<(end - 2)]) == UInt16(data[end - 2]) | UInt16(data[end - 1]) << 8
+            else {
+                i += 1
+                continue
+            }
+            out.append(Packet(sender: data[i + 4], receiver: data[i + 5], sequence: UInt16(data[i + 6]) | UInt16(data[i + 7]) << 8,
+                              isReply: data[i + 8] & 0x80 != 0, kind: Kind(set: data[i + 9], id: data[i + 10]),
+                              payload: Array(data[(i + 11)..<(end - 2)])))
+            i = end
+        }
+        return out
+    }
+
     public struct DeviceDescription: Equatable, Sendable {
         public let id: String?
         public let firmware: String?
