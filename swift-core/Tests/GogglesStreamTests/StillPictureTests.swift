@@ -25,7 +25,7 @@ struct StillPictureTests {
     @Test func letters() {
         let picture = StillPicture(saying: "P"), left = (1920 - 36) / 2, top = (1080 - 84) / 2
         let drawn = (0..<7).map { row in
-            String((0..<5).map { picture.pixels[(top + row * 6 + 3) * 1920 + left + $0 * 6 + 3] == StillPicture.ink ? "#" : "." })
+            (0..<5).map { picture.pixels[(top + row * 6 + 3) * 1920 + left + $0 * 6 + 3] == StillPicture.ink ? "#" : "." }.joined()
         }
         #expect(drawn == ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."])
     }

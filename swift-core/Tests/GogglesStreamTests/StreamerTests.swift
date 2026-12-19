@@ -198,8 +198,9 @@ struct PieceTests {
         }
         let start: [UInt8] = [0, 0, 0, 1], delimiter: [UInt8] = [0, 0, 0, 1, 9, 0xF0]
         // The encoder's own delimiter (9) and filler (12) go; the rest stays as it is.
+        let units: [[UInt8]] = [delimiter, start, [0x67, 7], start, [0x68, 8], start, [0x65, 1, 2]]
         #expect(unit([0, 0, 0, 2, 9, 0x10, 0, 0, 0, 3, 0x65, 1, 2, 0, 0, 0, 2, 12, 0xFF], [[0x67, 7], [0x68, 8]])
-                == delimiter + start + [0x67, 7] + start + [0x68, 8] + start + [0x65, 1, 2])
+                == Array(units.joined()))
         #expect(unit([0, 0, 0, 9, 1]) == nil)
         #expect(unit([0, 0, 0]) == nil)
         #expect(unit([0, 0, 0, 0]) == nil)
