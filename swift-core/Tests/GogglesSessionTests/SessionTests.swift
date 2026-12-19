@@ -145,7 +145,7 @@ final class SessionTests {
     private func stopOnce(_ event: String) {
         let (events, signal) = (events, signal)
         Thread.detachNewThread {
-            for _ in 0..<10_000 where !events.value.contains(event) { Thread.sleep(forTimeInterval: 0.001) }
+            for _ in 0..<10_000 { if events.value.contains(event) { break }; Thread.sleep(forTimeInterval: 0.001) }
             signal.request()
         }
     }
@@ -169,7 +169,7 @@ final class SessionTests {
     @Test func aLostConnectionStillGetsTheStop() {
         let adb = FakeADB { true }, goggles = FakeGoggles(), events = events
         Thread.detachNewThread {
-            for _ in 0..<10_000 where !events.value.contains("state streaming") { Thread.sleep(forTimeInterval: 0.001) }
+            for _ in 0..<10_000 { if events.value.contains("state streaming") { break }; Thread.sleep(forTimeInterval: 0.001) }
             goggles.state.with { $0.fails = "Broken pipe" }
         }
         #expect(problem { try session(adb).stream(from: FakeSource(), options: .init(), connect: { goggles }) } == .gogglesLost)
@@ -297,7 +297,7 @@ final class SessionTests {
         #expect(adb.background.commands.value.isEmpty)
         let (events, signal) = (events, signal)
         Thread.detachNewThread {
-            for _ in 0..<10_000 where !events.value.contains("state streaming") { Thread.sleep(forTimeInterval: 0.001) }
+            for _ in 0..<10_000 { if events.value.contains("state streaming") { break }; Thread.sleep(forTimeInterval: 0.001) }
             session.closeQuickly(because: "signal SIGTERM")
             signal.request()
         }

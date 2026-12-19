@@ -53,7 +53,7 @@ final class StreamerTests {
     }
 
     private func wait(_ what: () -> Bool) {
-        for _ in 0..<5000 where !what() { Thread.sleep(forTimeInterval: 0.001) }
+        for _ in 0..<5000 { if what() { break }; Thread.sleep(forTimeInterval: 0.001) }
     }
 
     @Test func aStreamFromStartToStop() {
@@ -95,14 +95,14 @@ final class StreamerTests {
     }
 
     @Test func aStillPictureIsDimmedAndComesBackWithAKeyPicture() {
-        options.idleMinutes = 0.1 / 60
+        options.idleMinutes = 0.5 / 60
         source.state.with { $0.thumbnail = [10, 10] }
         let end = run { me in
             me.wait { me.lines.value.contains { $0.contains("dimming") } }
             me.source.state.with { ($0.keyRequests, $0.thumbnail) = (0, [10, 90]) }
             me.wait { me.lines.value.contains("The picture changed, resuming it.") }
             me.wait { me.source.state.value.keyRequests > 0 }
-            Thread.sleep(forTimeInterval: 0.02)
+            me.wait { me.goggles.value[0].pictures.last.map { !$0.data.starts(with: Array("Paused: still".utf8)) } == true }
             me.signal.request()
         }
         #expect(end is Interrupted)

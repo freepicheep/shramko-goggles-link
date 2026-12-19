@@ -49,7 +49,7 @@ struct WindowModelTests {
     }
 
     private func settled(_ isSo: () -> Bool) async {
-        for _ in 0..<500 where !isSo() { try? await Task.sleep(for: .milliseconds(2)) }
+        for _ in 0..<500 { if isSo() { break }; try? await Task.sleep(for: .milliseconds(2)) }
     }
 
     @Test func nothingBeforeTheNotesAreAccepted() {
@@ -183,11 +183,11 @@ struct EngineProcessTests {
                                  ended: { code.value = $0 })
     }
 
-    private func waitForEnd() { for _ in 0..<1000 where code.value == nil { Thread.sleep(forTimeInterval: 0.005) } }
+    private func waitForEnd() { for _ in 0..<1000 { if code.value != nil { break }; Thread.sleep(forTimeInterval: 0.005) } }
 
     @Test func stopIsTheEndOfItsInput() throws {
         let engine = try start("echo \"$*\"; cat; echo 'set back'; printf 'no end of line'; exit 3", ["run", "--events"])
-        for _ in 0..<1000 where lines.value.isEmpty { Thread.sleep(forTimeInterval: 0.005) }
+        for _ in 0..<1000 { if !lines.value.isEmpty { break }; Thread.sleep(forTimeInterval: 0.005) }
         #expect(lines.value == ["run --events"] && code.value == nil)
         engine.stop()
         waitForEnd()

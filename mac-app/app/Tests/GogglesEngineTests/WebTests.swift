@@ -63,7 +63,7 @@ struct WebScriptTests {
         }
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 360), configuration: configuration)
         web.loadHTMLString("<html><head></head><body>\(html)</body></html>", baseURL: URL(string: address))
-        for _ in 0..<200 where web.isLoading { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<200 { if !web.isLoading { break }; try await Task.sleep(for: .milliseconds(50)) }
         return web
     }
 
