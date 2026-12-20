@@ -239,28 +239,28 @@ struct PanelControllerTests {
         // Build a valid zip package for PackageStore
         var zb = ZipBuilder()
         zb.add("pkg/", extAttr: 0o040755 << 16)
-        zb.add("pkg/analog_cli.py", data: Data("print('ok')\n".utf8))
+        zb.add("pkg/analog-package.json", data: Data("{\"kind\":\"swift\"}\n".utf8))
         let zipData = zb.build()
         let sha = sha256Hex(zipData)
 
         let cv = ChannelVersion(
-            version: "v0.5.2-alpha", status: "recommended", modes: ["temporary", "permanent"],
-            zipURL: "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.2-alpha/pkg.zip",
+            version: "v0.6.1-alpha", status: "recommended", modes: ["temporary", "permanent"],
+            zipURL: "https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/v0.6.1-alpha/pkg.zip",
             zipSize: Int64(zipData.count), zipSHA256: sha,
-            entry: ChannelEntryRef(kind: "python", path: "pkg/analog_cli.py", protocol: "menu-cli/1"),
+            entry: ChannelEntryRef(kind: "swift", path: "pkg/analog-package.json", protocol: "menu-cli/1"),
             headline: "ANALOG in menu", statusText: "Alpha", limits: ["Bench only"], use: [], reason: "",
             changes: [:], colour: true,
-            notesURL: "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/tag/v0.5.2-alpha",
-            minGGLVersion: "1.7.1", adbVersion: "37.0.3-16887417",
+            notesURL: "https://github.com/freepicheep/shramko-analog-fpv-link/releases/tag/v0.6.1-alpha",
+            minGGLVersion: "1.8.0", adbVersion: "37.0.3-16887417",
             writes: ["/vendor/tinkerglass/"], needsChannel: false
         )
         let fw = ChannelFirmware(key: "e3t_zv902/38460", name: "01.00.1600", device: "e3t_zv902",
                                  incremental: "38460", versions: [cv])
-        let validated = ValidatedChannel(contract: 1, serial: 2, published: "2026-12-19T00:00:00Z",
-                                         questions: [], firmwares: [fw.key: fw], signer: "mainpc-2026-12", withdrawn: [])
+        let validated = ValidatedChannel(contract: 1, serial: 9, published: "2026-12-20T00:00:00Z",
+                                         questions: [], firmwares: [fw.key: fw], signer: "freepicheep-2026-12", withdrawn: [])
         let channelView = ChannelView(source: .online, channel: validated, problem: nil,
                                       validatedAt: 1_766_000_000, now: 1_766_000_100,
-                                      gglVersion: "1.7.1", adbVersion: "37.0.3-16887417")
+                                      gglVersion: "1.8.1", adbVersion: "37.0.3-16887417")
 
         let pkgStore = PackageStore(baseDirectory: dir.appendingPathComponent("packages")) { _, _, _, onChunk in
             try onChunk(zipData)
@@ -482,7 +482,7 @@ struct PanelControllerTests {
 
         let cv1 = ChannelVersion(
             version: "v0.5.1-alpha", status: "old", modes: ["temporary", "permanent"],
-            zipURL: "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.1-alpha/p1.zip",
+            zipURL: "https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/v0.5.1-alpha/p1.zip",
             zipSize: Int64(zip1.count), zipSHA256: sha1,
             entry: ChannelEntryRef(kind: "python", path: "pkg/analog_cli.py", protocol: "menu-cli/1"),
             headline: "old", statusText: "", limits: [], use: [], reason: "", changes: [:],
@@ -490,8 +490,8 @@ struct PanelControllerTests {
             writes: ["/vendor/tinkerglass/"], needsChannel: false
         )
         let cv2 = ChannelVersion(
-            version: "v0.5.2-alpha", status: "recommended", modes: ["temporary", "permanent"],
-            zipURL: "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.2-alpha/p2.zip",
+            version: "v0.6.1-alpha", status: "recommended", modes: ["temporary", "permanent"],
+            zipURL: "https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/v0.6.1-alpha/p2.zip",
             zipSize: Int64(zip2.count), zipSHA256: sha2,
             entry: ChannelEntryRef(kind: "python", path: "pkg/analog_cli.py", protocol: "menu-cli/1"),
             headline: "new", statusText: "", limits: [], use: [], reason: "", changes: [:],
@@ -500,8 +500,8 @@ struct PanelControllerTests {
         )
         let fw = ChannelFirmware(key: "e3t_zv902/38460", name: "01.00.1600", device: "e3t_zv902",
                                  incremental: "38460", versions: [cv2, cv1])
-        let validated = ValidatedChannel(contract: 1, serial: 3, published: "2026-12-19T00:00:00Z",
-                                         questions: [], firmwares: [fw.key: fw], signer: "mainpc-2026-12", withdrawn: [])
+        let validated = ValidatedChannel(contract: 1, serial: 9, published: "2026-12-20T00:00:00Z",
+                                         questions: [], firmwares: [fw.key: fw], signer: "freepicheep-2026-12", withdrawn: [])
         let view = ChannelView(source: .online, channel: validated, problem: nil,
                                validatedAt: 1_766_000_000, now: 1_766_000_100,
                                gglVersion: "1.7.1", adbVersion: "37.0.3-16887417")
@@ -594,5 +594,44 @@ struct PanelControllerTests {
         #expect(verbsSeen.value.contains("remove"))
         #expect(verbsSeen.value.contains("install"))
         #expect(verbsSeen.value.contains("usb-off"))
+    }
+
+    @Test func swiftAnalogLauncherExecutesNativeAnalogCLIWithoutPython() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sgl-swift-launcher-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let pkgDir = dir.appendingPathComponent("pkg")
+        try FileManager.default.createDirectory(at: pkgDir, withIntermediateDirectories: true)
+        let entry = pkgDir.appendingPathComponent("analog-package.json")
+        try Data("{\"kind\":\"swift\"}\n".utf8).write(to: entry)
+        let fakeAdb = dir.appendingPathComponent("adb")
+        try Data("#!/bin/sh\necho 'List of devices attached'\n".utf8).write(to: fakeAdb)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeAdb.path)
+
+        let runner = AnalogRunner(
+            base: dir.appendingPathComponent("base"),
+            program: ["swift-analog-cli"],
+            lockPath: dir.appendingPathComponent("test.lock"),
+            adbDevices: { ["FAKE001"] },
+            launcher: SwiftAnalogLauncher(),
+            pollSeconds: 0.02
+        )
+        let pkg = PreparedPackage(sha256: String(repeating: "a", count: 64), version: "v0.6.1-alpha", folder: pkgDir, entry: entry)
+        let run = try runner.start(
+            verb: .try,
+            package: pkg,
+            adb: fakeAdb,
+            expectDevice: "FAKE001",
+            expectIncremental: "38460",
+            writes: ["/vendor/tinkerglass/"],
+            acceptRisk: false
+        )
+        #expect(run.wait(timeout: 5))
+        // Without --accept-risk, native Swift AnalogCLI exits 2 with needs_risk JSON in runner-done.json
+        #expect(run.rc == 2)
+        #expect(run.final?["code"]?.stringValue == "needs_risk")
+        #expect(run.final?["protocol"]?.stringValue == "menu-cli/1")
     }
 }

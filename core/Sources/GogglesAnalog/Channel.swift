@@ -18,18 +18,17 @@ import Glibc
 #endif
 
 public enum AnalogChannelConstants {
-    public static let repoURL = "https://github.com/AndriiShramko/shramko-analog-fpv-link"
+    public static let repoURL = "https://github.com/freepicheep/shramko-analog-fpv-link"
     public static let channelURLs: [(host: String, url: String)] = [
-        ("raw", "https://raw.githubusercontent.com/AndriiShramko/shramko-analog-fpv-link/channel/analog-channel.json"),
-        ("jsdelivr", "https://cdn.jsdelivr.net/gh/AndriiShramko/shramko-analog-fpv-link@channel/analog-channel.json"),
+        ("raw", "https://raw.githubusercontent.com/freepicheep/shramko-analog-fpv-link/channel/analog-channel.json"),
+        ("jsdelivr", "https://cdn.jsdelivr.net/gh/freepicheep/shramko-analog-fpv-link@channel/analog-channel.json"),
     ]
     public static let sigPrefix = Data("shramko-analog-channel/1\n".utf8)
     public static let trustedKeys: [String: Data] = [
-        "mainpc-2026-12": Data(hex: "e0ccf3d058580853d959675e989da6e4b1081f663fe6afdb6ba32a33be1a3071")!,
-        "laptop-2026-12": Data(hex: "a4e84f41879d8f2e76a616d1dd4efe615136be3a72c770658a84e0ff20b05400")!,
+        "freepicheep-2026-12": Data(hex: "8fe005c1919c1d6f1418729ea6b0eca7f87f37b40b240dce12462aedccbc1948")!,
     ]
     /// Spec A0.1 / A8 q11: Keep (permanent) only under the main PC's key.
-    public static let permanentSigners: Set<String> = ["mainpc-2026-12"]
+    public static let permanentSigners: Set<String> = ["freepicheep-2026-12"]
     public static let channelType = "shramko-analog-channel"
     public static let contract = 1
     public static let maxFile = 256 * 1024
@@ -192,15 +191,15 @@ public enum AnalogChannel {
         return nil
     }
 
-    public static func notesURLOK(_ url: String) -> Bool {
-        guard url.count <= 300, url.hasPrefix(AnalogChannelConstants.notesURLPrefix) else { return false }
-        let rest = String(url.dropFirst(AnalogChannelConstants.notesURLPrefix.count))
+    public static func notesURLOK(_ url: String, prefix: String = AnalogChannelConstants.notesURLPrefix) -> Bool {
+        guard url.count <= 300, url.hasPrefix(prefix) else { return false }
+        let rest = String(url.dropFirst(prefix.count))
         return repoPathOK(rest, allowAnchor: true)
     }
 
-    public static func zipURLOK(_ url: String) -> Bool {
-        guard url.count <= 300, url.hasPrefix(AnalogChannelConstants.zipURLPrefix) else { return false }
-        let rest = String(url.dropFirst(AnalogChannelConstants.zipURLPrefix.count))
+    public static func zipURLOK(_ url: String, prefix: String = AnalogChannelConstants.zipURLPrefix) -> Bool {
+        guard url.count <= 300, url.hasPrefix(prefix) else { return false }
+        let rest = String(url.dropFirst(prefix.count))
         let parts = rest.split(separator: "/", omittingEmptySubsequences: false)
         return parts.count == 2 && parts[1].hasSuffix(".zip") && repoPathOK(rest, allowAnchor: false)
     }
@@ -235,7 +234,10 @@ public enum AnalogChannel {
     public static func checkBytes(
         data: Data,
         sig: Data,
-        keys: [String: Data] = AnalogChannelConstants.trustedKeys
+        keys: [String: Data] = AnalogChannelConstants.trustedKeys,
+        permanentSigners: Set<String> = AnalogChannelConstants.permanentSigners,
+        zipURLPrefix: String = AnalogChannelConstants.zipURLPrefix,
+        notesURLPrefix: String = AnalogChannelConstants.notesURLPrefix
     ) throws(ChannelError) -> ValidatedChannel {
         guard !data.isEmpty, data.count <= AnalogChannelConstants.maxFile else {
             throw ChannelError(.size)
@@ -249,7 +251,12 @@ public enum AnalogChannel {
         } catch {
             throw ChannelError(.json, "\(error)")
         }
-        return try validate(doc: doc, signer: signer)
+        return try validate(
+            doc: doc, signer: signer,
+            permanentSigners: permanentSigners,
+            zipURLPrefix: zipURLPrefix,
+            notesURLPrefix: notesURLPrefix
+        )
     }
 
     private static func parseText(_ value: JSONValue?, cap: Int, where place: String) throws(ChannelError) -> String {
@@ -275,7 +282,13 @@ public enum AnalogChannel {
     }
 
     /// Check 3: validates and normalises a parsed channel JSON document. `signer == nil` is only for the built-in copy.
-    public static func validate(doc: JSONValue, signer: String?) throws(ChannelError) -> ValidatedChannel {
+    public static func validate(
+        doc: JSONValue,
+        signer: String?,
+        permanentSigners: Set<String> = AnalogChannelConstants.permanentSigners,
+        zipURLPrefix: String = AnalogChannelConstants.zipURLPrefix,
+        notesURLPrefix: String = AnalogChannelConstants.notesURLPrefix
+    ) throws(ChannelError) -> ValidatedChannel {
         func need(_ cond: Bool, _ detail: String) throws(ChannelError) {
             if !cond { throw ChannelError(.field, detail) }
         }
@@ -321,7 +334,7 @@ public enum AnalogChannel {
                 }
             }
         }
-        if let signer, !AnalogChannelConstants.permanentSigners.contains(signer),
+        if let signer, !permanentSigners.contains(signer),
            rawVersions.contains(where: claimsPermanent) {
             throw ChannelError(.signature, "a permanent version signed by \(signer), not by the main PC")
         }
@@ -348,12 +361,12 @@ public enum AnalogChannel {
             var parsedVersions: [ChannelVersion] = []
             for (j, vVal) in vs.enumerated() {
                 if let vObj = vVal.objectValue, !modelIsGoggles3(vObj) { continue }
-                parsedVersions.append(try parseVersion(vVal, where: "\(whereFw).versions[\(j)]"))
+                parsedVersions.append(try parseVersion(vVal, where: "\(whereFw).versions[\(j)]", zipURLPrefix: zipURLPrefix, notesURLPrefix: notesURLPrefix))
             }
             firmwares[key] = ChannelFirmware(key: key, name: name, device: device, incremental: inc, versions: parsedVersions)
         }
 
-        let models = parseOtherModels(obj)
+        let models = parseOtherModels(obj, zipURLPrefix: zipURLPrefix, notesURLPrefix: notesURLPrefix)
 
         return ValidatedChannel(
             contract: Int(contract),
@@ -369,7 +382,7 @@ public enum AnalogChannel {
 
     /// 1.8.1: reads top-level `models` for non-Goggles-3 goggles (N3 / Goggles 2).
     /// Any invalid entry, duplicate product, `e3t_zv902`, or entry listing a denied write path is set aside cleanly.
-    private static func parseOtherModels(_ obj: [String: JSONValue]) -> [String: ChannelModelEntry] {
+    private static func parseOtherModels(_ obj: [String: JSONValue], zipURLPrefix: String, notesURLPrefix: String) -> [String: ChannelModelEntry] {
         guard let ms = obj["models"]?.arrayValue, ms.count <= 20 else { return [:] }
         let rawProducts: [String] = ms.compactMap {
             $0.objectValue?["product"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -406,7 +419,7 @@ public enum AnalogChannel {
                     }
                     if rawStatus == "experimental" { vObj["status"] = .string("test") }
                     if vObj["writes"] == nil { vObj["writes"] = .array(modelWrites.map(JSONValue.string)) }
-                    guard let parsed = try? parseVersion(.object(vObj), where: "models[\(i)].firmwares[\(fi)].versions[\(vi)]"),
+                    guard let parsed = try? parseVersion(.object(vObj), where: "models[\(i)].firmwares[\(fi)].versions[\(vi)]", zipURLPrefix: zipURLPrefix, notesURLPrefix: notesURLPrefix),
                           !parsed.writes.contains(where: WritePolicy.neverWrittenForModel) else {
                         ok = false; break
                     }
@@ -437,7 +450,7 @@ public enum AnalogChannel {
         return s.wholeMatch(of: /[0-9a-f]{64}/) != nil ? s : nil
     }
 
-    private static func parseVersion(_ value: JSONValue, where place: String) throws(ChannelError) -> ChannelVersion {
+    private static func parseVersion(_ value: JSONValue, where place: String, zipURLPrefix: String, notesURLPrefix: String) throws(ChannelError) -> ChannelVersion {
         guard let v = value.objectValue else { throw ChannelError(.field, "\(place): not an object") }
         let version = try parseText(v["version"], cap: 40, where: "\(place).version")
         guard !version.isEmpty else { throw ChannelError(.field, "\(place).version empty") }
@@ -454,7 +467,7 @@ public enum AnalogChannel {
             throw ChannelError(.field, "\(place).modes")
         }
         let modes = AnalogChannelConstants.modes.filter { modeStrings.contains($0) }
-        guard let zipURL = v["zip_url"]?.stringValue, zipURLOK(zipURL) else {
+        guard let zipURL = v["zip_url"]?.stringValue, zipURLOK(zipURL, prefix: zipURLPrefix) else {
             throw ChannelError(.field, "\(place).zip_url outside the analog releases")
         }
         guard let zipSize = v["zip_size"]?.intValue, zipSize > 0, zipSize <= AnalogChannelConstants.maxZipSize else {
@@ -494,7 +507,7 @@ public enum AnalogChannel {
         }
         var notesURL: String?
         if let nVal = v["notes_url"] {
-            guard let s = nVal.stringValue, notesURLOK(s) else {
+            guard let s = nVal.stringValue, notesURLOK(s, prefix: notesURLPrefix) else {
                 throw ChannelError(.field, "\(place).notes_url outside the analog repository")
             }
             notesURL = s
@@ -605,7 +618,7 @@ public struct ChannelView: Sendable {
     }
 
     private func offer(_ v: ChannelVersion, main: Bool, key: String) -> ChannelOffer {
-        let protocolOK = v.entry.kind == WritePolicy.runnableKind && v.entry.protocol == WritePolicy.runnableProtocol
+        let protocolOK = WritePolicy.runnableKinds.contains(v.entry.kind) && v.entry.protocol == WritePolicy.runnableProtocol
         let current = gglVersion ?? "0"
         let needsNewer = Self.versionGreater(Self.versionTuple(v.minGGLVersion), Self.versionTuple(current))
         let canDownload = downloadsAllowed && !needsNewer

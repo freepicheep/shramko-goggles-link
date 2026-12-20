@@ -5,10 +5,15 @@ import PackageDescription
 
 // The Mac has SHA-256 in the system and builds without downloading anything.
 #if os(macOS)
-let packages: [Package.Dependency] = []
+let packages: [Package.Dependency] = [
+    .package(url: "https://github.com/freepicheep/shramko-analog-fpv-link.git", branch: "swift-port"),
+]
 let hashing: [Target.Dependency] = []
 #else
-let packages: [Package.Dependency] = [.package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0")]
+let packages: [Package.Dependency] = [
+    .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0"),
+    .package(url: "https://github.com/freepicheep/shramko-analog-fpv-link.git", branch: "swift-port"),
+]
 let hashing: [Target.Dependency] = [.product(name: "Crypto", package: "swift-crypto")]
 #endif
 
@@ -52,7 +57,10 @@ let package = Package(
         // Where the head looks, and what it sees there: 360° films and a screen fixed in space.
         .target(name: "GogglesView", dependencies: ["GogglesProtocol"]),
         // Analog FPV: signed channel, package store, runner, coexist rules and the panel state machine.
-        .target(name: "GogglesAnalog", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesDeploy"] + hashing),
+        .target(name: "GogglesAnalog", dependencies: [
+            "GogglesProtocol", "GogglesUSB", "GogglesDeploy",
+            .product(name: "AnalogCLI", package: "shramko-analog-fpv-link"),
+        ] + hashing),
         // Virtual Flight bridge for DJI Goggles Integra (ZV901) and DJI Goggles 2 (ZV900) with 56 KB frame guard.
         .target(name: "GogglesBridge", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesStream"]),
         // Local-network phone H.264 stream gate + loopback adb-reverse TCP relay.

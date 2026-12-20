@@ -1,10 +1,102 @@
 // Live cross-platform runtime wiring for AnalogController: adapts GogglesUSB + GogglesDeploy.Adb
-// + ChannelStore + PackageStore + AnalogRunner so Mac and Windows UIs share one implementation.
+// + ChannelStore + PackageStore + AnalogRunner + native Swift AnalogCLI (zero Python required!).
 // Part of Shramko Goggles Link (AGPL-3.0-or-later).
+import AnalogCLI
 import Foundation
 import GogglesDeploy
 import GogglesProtocol
 import GogglesUSB
+
+/// Executes `ShramkoAnalog`'s `AnalogCLI` directly in Swift (zero Python runtime dependency),
+/// appending logs to `run.log` and writing `runner-done.json` atomically for `AnalogRunner`.
+public struct SwiftAnalogLauncher: AnalogProcessLauncher {
+    public init() {}
+
+    private final class Handle: AnalogChildProcess {
+        let pid: Int32
+        private let exitStatus = Locked<Int32?>(nil)
+
+        init(pid: Int32) {
+            self.pid = pid
+        }
+
+        func finish(_ code: Int32) {
+            exitStatus.value = code
+        }
+
+        func poll() -> Int32? {
+            exitStatus.value
+        }
+    }
+
+    public func launch(
+        executable: String,
+        arguments: [String],
+        workingDirectory: URL,
+        environment: [String: String],
+        logFile: URL
+    ) throws -> any AnalogChildProcess {
+        guard arguments.count >= 2 else {
+            throw AnalogRunError("SwiftAnalogLauncher requires [pkgDir, verb, ...]")
+        }
+        let pkgDir = URL(fileURLWithPath: arguments[0])
+        let cliArgs = Array(arguments.dropFirst())
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: logFile.path) {
+            _ = fm.createFile(atPath: logFile.path, contents: nil)
+        }
+
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let handle = Handle(pid: pid)
+
+        Thread.detachNewThread {
+            let logLock = NSLock()
+            func appendLog(_ line: String) {
+                logLock.lock()
+                defer { logLock.unlock() }
+                let data = Data((line + "\n").utf8)
+                if let fh = try? FileHandle(forWritingTo: logFile) {
+                    _ = try? fh.seekToEnd()
+                    try? fh.write(contentsOf: data)
+                    try? fh.close()
+                }
+            }
+
+            let rc: Int32
+            let lastStdout: String?
+            switch AnalogCLI.parse(arguments: cliArgs, environment: environment) {
+            case .failure(let err):
+                appendLog(err.message)
+                rc = err.code
+                lastStdout = nil
+            case .success(var opts):
+                opts.packageRoot = pkgDir
+                let cli = AnalogCLI()
+                let outcome = cli.run(
+                    options: opts,
+                    onLog: { appendLog($0) },
+                    onStdout: { appendLog($0) }
+                )
+                rc = outcome.exitCode
+                lastStdout = outcome.jsonLine
+            }
+
+            let doneObj: JSONValue = .object([
+                "rc": .int(Int64(rc)),
+                "last_stdout": lastStdout.map(JSONValue.string) ?? .null,
+                "pid": .int(Int64(pid)),
+                "ended": .double(Date().timeIntervalSince1970),
+            ])
+            let doneData = StrictJSON.encode(doneObj, pretty: false, asciiOnly: false) + Data("\n".utf8)
+            let tmp = workingDirectory.appendingPathComponent("runner-done.json.\(UUID().uuidString.prefix(8)).tmp")
+            let dst = workingDirectory.appendingPathComponent(AnalogJournal.doneMarker)
+            try? doneData.write(to: tmp)
+            try? replaceFileAtomic(at: dst, with: tmp)
+            handle.finish(rc)
+        }
+        return handle
+    }
+}
 
 /// Adapts `GogglesDeploy.Adb` to `AnalogADBSession`, reusing the single adb process runner in `Adb.swift`.
 public final class LiveAnalogADB: AnalogADBSession {
@@ -153,8 +245,12 @@ public enum AnalogRuntime {
             gglVersion: gglVersion
         )
         let packageStore = PackageStore(baseDirectory: base.appendingPathComponent("packages"))
-        let python = pythonPath ?? locatePython()
-        let runner = AnalogRunner(base: base, program: runnerProgram(python: python))
+        let runner: AnalogRunner
+        if let pythonPath {
+            runner = AnalogRunner(base: base, program: runnerProgram(python: pythonPath))
+        } else {
+            runner = AnalogRunner(base: base, program: ["swift-analog-cli"], launcher: SwiftAnalogLauncher())
+        }
 
         let deps = AnalogController.Dependencies(
             usbCensus: {

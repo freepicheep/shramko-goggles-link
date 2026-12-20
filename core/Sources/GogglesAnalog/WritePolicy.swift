@@ -6,9 +6,14 @@ public enum WritePolicy {
     /// Device/incremental keys where Keep (permanent) is allowed by this program.
     public static let permanentKeys: Set<String> = ["e3t_zv902/38460"]
 
-    public static let runnableKind = "python"
+    public static let runnableKind = "swift"
+    public static let runnableKinds: Set<String> = ["swift", "python"]
     public static let runnableProtocol = "menu-cli/1"
-    public static let runnableEntryName = "analog_cli.py"
+    public static let runnableEntryName = "analog-package.json"
+    public static let runnableEntryNames: [String: Set<String>] = [
+        "swift": ["analog-package.json", "analog-cli", "analog-cli.exe"],
+        "python": ["analog_cli.py"],
+    ]
 
     public static let allowedDirs: [String] = [
         "/vendor/tinkerglass",
@@ -189,10 +194,10 @@ public enum WritePolicy {
         needsChannel: Bool
     ) -> [String] {
         var why: [String] = []
-        if !(entryKind == runnableKind && entryProtocol == runnableProtocol) {
+        if !(runnableKinds.contains(entryKind) && entryProtocol == runnableProtocol) {
             why.append("protocol")
         } else if ZipArchive.memberProblem(entryPath) != nil
-                    || entryPath.split(separator: "/").last.map(String.init) != runnableEntryName {
+                    || !(runnableEntryNames[entryKind]?.contains(entryPath.split(separator: "/").last.map(String.init) ?? "") ?? false) {
             why.append("entry")
         }
         if adbVersion == nil || adbVersion?.isEmpty == true || entryADBVersion != adbVersion {

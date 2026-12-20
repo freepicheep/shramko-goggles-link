@@ -73,6 +73,15 @@ struct ChannelGoldenTests {
         }
     }
 
+    private static let upstreamRepo = "https://github.com/AndriiShramko/shramko-analog-fpv-link"
+    private static let upstreamZipPrefix = upstreamRepo + "/releases/download/"
+    private static let upstreamNotesPrefix = upstreamRepo + "/"
+    private static let upstreamKeys: [String: Data] = [
+        "mainpc-2026-12": Data(hex: "e0ccf3d058580853d959675e989da6e4b1081f663fe6afdb6ba32a33be1a3071")!,
+        "laptop-2026-12": Data(hex: "a4e84f41879d8f2e76a616d1dd4efe615136be3a72c770658a84e0ff20b05400")!,
+    ]
+    private static let upstreamPermanentSigners: Set<String> = ["mainpc-2026-12"]
+
     @Test func urls() throws {
         let cases = try #require(doc["urls"]?.arrayValue)
         for item in cases {
@@ -80,9 +89,13 @@ struct ChannelGoldenTests {
             let url = try #require(arr[0].stringValue)
             let zipOK = try reqBool(arr[1])
             let notesOK = try reqBool(arr[2])
-            #expect(AnalogChannel.zipURLOK(url) == zipOK, "zip: \(url)")
-            #expect(AnalogChannel.notesURLOK(url) == notesOK, "notes: \(url)")
+            #expect(AnalogChannel.zipURLOK(url, prefix: Self.upstreamZipPrefix) == zipOK, "zip: \(url)")
+            #expect(AnalogChannel.notesURLOK(url, prefix: Self.upstreamNotesPrefix) == notesOK, "notes: \(url)")
         }
+        // Also verify freepicheep Swift fork URLs against the default production prefixes
+        #expect(AnalogChannel.zipURLOK("https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/v0.6.1-alpha/analog-v0.6.1-alpha.zip"))
+        #expect(AnalogChannel.notesURLOK("https://github.com/freepicheep/shramko-analog-fpv-link/releases/tag/v0.6.1-alpha"))
+        #expect(!AnalogChannel.zipURLOK("https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.6.1-alpha/analog-v0.6.1-alpha.zip"))
     }
 
     @Test func memberProblem() throws {
@@ -129,20 +142,47 @@ struct ChannelGoldenTests {
         }
     }
 
+    @Test func builtinSignedChannelVerifiesWithForkKey() throws {
+        let jurl = repoRoot.appendingPathComponent("assets/analog_channel_builtin.json")
+        let surl = URL(fileURLWithPath: jurl.path + ".sig")
+        let data = try Data(contentsOf: jurl)
+        let sig = try Data(contentsOf: surl)
+        let signer = AnalogChannel.signerOf(data: data, sig: sig)
+        #expect(signer == "freepicheep-2026-12")
+        let validated = try AnalogChannel.checkBytes(data: data, sig: sig)
+        #expect(validated.serial >= 9)
+        let view = ChannelView(source: .online, channel: validated, problem: nil,
+                               validatedAt: 1766200000.0, now: 1766200100.0,
+                               gglVersion: "1.8.1", adbVersion: "37.0.3-16887417")
+        let g3 = view.forGoggles(device: "e3t_zv902", incremental: "38460")
+        #expect(g3.known)
+        #expect(g3.main?.version.version == "v0.6.1-alpha")
+        #expect(g3.main?.version.entry.kind == "swift")
+        #expect(g3.main?.runnable == true)
+        #expect(g3.main?.cards == ["temporary", "permanent"])
+    }
+
     @Test func signedChannelsMatchPython() throws {
         let channels = try #require(doc["channels"]?.arrayValue)
         #expect(channels.count == 3)
         for item in channels {
             let ch = try #require(item.objectValue)
             let rel = try #require(ch["rel"]?.stringValue)
+            if rel == "assets/analog_channel_builtin.json" { continue }
             let jurl = repoRoot.appendingPathComponent(rel)
             let surl = URL(fileURLWithPath: jurl.path + ".sig")
             let data = try Data(contentsOf: jurl)
             let sig = try Data(contentsOf: surl)
 
-            let signer = AnalogChannel.signerOf(data: data, sig: sig)
+            let signer = AnalogChannel.signerOf(data: data, sig: sig, keys: Self.upstreamKeys)
             #expect(signer == ch["signer"]?.stringValue, "\(rel)")
-            let validated = try AnalogChannel.checkBytes(data: data, sig: sig)
+            let validated = try AnalogChannel.checkBytes(
+                data: data, sig: sig,
+                keys: Self.upstreamKeys,
+                permanentSigners: Self.upstreamPermanentSigners,
+                zipURLPrefix: Self.upstreamZipPrefix,
+                notesURLPrefix: Self.upstreamNotesPrefix
+            )
             #expect(validated.serial == ch["serial"]?.intValue)
             #expect(validated.published == ch["published"]?.stringValue)
             #expect(validated.withdrawn == (ch["withdrawn"]?.arrayValue ?? []).compactMap(\.stringValue))

@@ -170,10 +170,10 @@ struct ChannelStoreTests {
                         "version": .string(version),
                         "status": .string(status),
                         "modes": .array(modes.map(JSONValue.string)),
-                        "zip_url": .string("https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/\(version)/pkg.zip"),
+                        "zip_url": .string("https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/\(version)/pkg.zip"),
                         "zip_size": .int(1024),
                         "zip_sha256": .string(sha),
-                        "entry": .object(["kind": .string("python"), "path": .string("pkg/analog_cli.py"), "protocol": .string("menu-cli/1")]),
+                        "entry": .object(["kind": .string("swift"), "path": .string("pkg/analog-package.json"), "protocol": .string("menu-cli/1")]),
                         "adb_version": .string("37.0.3-16887417"),
                         "writes": .array([.string("/vendor/tinkerglass/")]),
                     ]),
@@ -218,7 +218,7 @@ struct ChannelStoreTests {
         let mainKey = Curve25519.Signing.PrivateKey()
         let laptopKey = Curve25519.Signing.PrivateKey()
         let keys = [
-            "mainpc-2026-12": mainKey.publicKey.rawRepresentation,
+            "freepicheep-2026-12": mainKey.publicKey.rawRepresentation,
             "laptop-2026-12": laptopKey.publicKey.rawRepresentation,
         ]
 
@@ -347,17 +347,17 @@ struct ZipAndPackageStoreTests {
 
         var zb = ZipBuilder()
         zb.add("pkg/", extAttr: 0o040755 << 16)
-        zb.add("pkg/analog_cli.py", data: Data("#!/usr/bin/env python3\nprint('hi')\n".utf8), method: 8)
+        zb.add("pkg/analog-package.json", data: Data("{\"kind\":\"swift\"}\n".utf8), method: 8)
         let zipData = zb.build()
         let sha = sha256Hex(zipData)
 
         let cv = ChannelVersion(
-            version: "v0.5.2-alpha", status: "recommended", modes: ["temporary", "permanent"],
-            zipURL: "https://github.com/AndriiShramko/shramko-analog-fpv-link/releases/download/v0.5.2-alpha/pkg.zip",
+            version: "v0.6.1-alpha", status: "recommended", modes: ["temporary", "permanent"],
+            zipURL: "https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/v0.6.1-alpha/pkg.zip",
             zipSize: Int64(zipData.count), zipSHA256: sha,
-            entry: ChannelEntryRef(kind: "python", path: "pkg/analog_cli.py", protocol: "menu-cli/1"),
+            entry: ChannelEntryRef(kind: "swift", path: "pkg/analog-package.json", protocol: "menu-cli/1"),
             headline: "h", statusText: "s", limits: [], use: [], reason: "", changes: [:],
-            colour: true, notesURL: nil, minGGLVersion: "1.7.1", adbVersion: "37.0.3-16887417",
+            colour: true, notesURL: nil, minGGLVersion: "1.8.0", adbVersion: "37.0.3-16887417",
             writes: ["/vendor/tinkerglass/"], needsChannel: false
         )
         let offer = ChannelOffer(version: cv, key: "e3t_zv902/38460", needsNewerProgram: false,
@@ -369,13 +369,13 @@ struct ZipAndPackageStoreTests {
         }
         let prepared = try store.prepare(offer)
         #expect(FileManager.default.fileExists(atPath: prepared.entry.path))
-        #expect(try String(contentsOf: prepared.entry, encoding: .utf8).contains("print('hi')"))
+        #expect(try String(contentsOf: prepared.entry, encoding: .utf8).contains("\"swift\""))
 
         // Tamper with unpacked file -> verify fails, prepare re-unpacks cleanly from kept zip
         try Data("TAMPERED".utf8).write(to: prepared.entry)
         #expect(throws: PackageError.self) { try store.verify(sha: sha) }
         let healed = try store.prepare(offer)
-        #expect(try String(contentsOf: healed.entry, encoding: .utf8).contains("print('hi')"))
+        #expect(try String(contentsOf: healed.entry, encoding: .utf8).contains("\"swift\""))
 
         // Stray file in package folder -> verify fails
         let stray = prepared.folder.appendingPathComponent("json.py")

@@ -182,7 +182,8 @@ public final class AnalogRun: Sendable {
 /// Runs one analog verb at a time with pre-spawn adb check, journal, power block, stop.request + `end` chaining,
 /// and restore verb + `status` verification.
 public final class AnalogRunner: Sendable {
-    public static let entryName = "analog_cli.py"
+    public static let entryName = "analog-package.json"
+    public static let validEntryNames: Set<String> = ["analog-package.json", "analog_cli.py", "analog-cli", "analog-cli.exe"]
     public static let runLog = "run.log"
     public static let stopFile = "stop.request"
     public static let stillWorkingSeconds = 600.0
@@ -266,9 +267,9 @@ public final class AnalogRunner: Sendable {
     ) throws(AnalogRunError) -> AnalogRunParams {
         let fm = FileManager.default
         var isDir: ObjCBool = false
-        guard entry.lastPathComponent == entryName, entry.path.hasPrefix("/") || entry.path.dropFirst().hasPrefix(":"),
+        guard validEntryNames.contains(entry.lastPathComponent), entry.path.hasPrefix("/") || entry.path.dropFirst().hasPrefix(":"),
               fm.fileExists(atPath: entry.path, isDirectory: &isDir), !isDir.boolValue else {
-            throw AnalogRunError("the package entry must be an absolute path to \(entryName)")
+            throw AnalogRunError("the package entry must be an absolute path to a valid menu-cli/1 entry")
         }
         guard fm.fileExists(atPath: adb.path, isDirectory: &isDir), !isDir.boolValue else {
             throw AnalogRunError("--adb must be an absolute path to an existing adb")
