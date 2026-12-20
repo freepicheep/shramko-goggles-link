@@ -188,6 +188,12 @@ public struct ProblemReportPreview: Equatable, Sendable {
     public let text: String
     public let sha256: String
     public let byteCount: Int
+
+    public init(text: String, sha256: String, byteCount: Int) {
+        self.text = text
+        self.sha256 = sha256
+        self.byteCount = byteCount
+    }
 }
 
 public enum ProblemReportBuilder {

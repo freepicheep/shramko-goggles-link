@@ -15,6 +15,9 @@ let package = Package(
         .target(name: "GogglesWindows", dependencies: [
             "CWindowsScreens",
             .product(name: "GogglesAnalog", package: "core"),
+            .product(name: "GogglesBridge", package: "core"),
+            .product(name: "GogglesPhone", package: "core"),
+            .product(name: "GogglesSupport", package: "core"),
             .product(name: "GogglesProtocol", package: "core"),
             .product(name: "GogglesUSB", package: "core"),
             .product(name: "GogglesDeploy", package: "core"),
@@ -25,6 +28,9 @@ let package = Package(
         .target(name: "WindowLogic", dependencies: [
             "GogglesWindows",
             .product(name: "GogglesAnalog", package: "core"),
+            .product(name: "GogglesBridge", package: "core"),
+            .product(name: "GogglesPhone", package: "core"),
+            .product(name: "GogglesSupport", package: "core"),
             .product(name: "GogglesProtocol", package: "core"),
             .product(name: "GogglesSession", package: "core"),
             .product(name: "GogglesStream", package: "core"),

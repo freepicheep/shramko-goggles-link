@@ -37,9 +37,52 @@ int32_t sgl_screens(sgl_screen *screens, int32_t most) {
     IDXGIFactory1_Release(factory);
     return count;
 }
+
+typedef struct {
+    sgl_window *out;
+    int32_t most;
+    int32_t count;
+} sgl_enum_ctx;
+
+static BOOL CALLBACK sgl_enum_window_cb(HWND hwnd, LPARAM lparam) {
+    sgl_enum_ctx *ctx = (sgl_enum_ctx *)lparam;
+    if (ctx->count >= ctx->most) return FALSE;
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
+    int len = GetWindowTextLengthW(hwnd);
+    if (len <= 0) return TRUE;
+    WCHAR wide[256];
+    int got = GetWindowTextW(hwnd, wide, 256);
+    if (got <= 0) return TRUE;
+    RECT rc;
+    if (!GetWindowRect(hwnd, &rc)) return TRUE;
+    int32_t w = (int32_t)(rc.right - rc.left);
+    int32_t h = (int32_t)(rc.bottom - rc.top);
+    if (w < 64 || h < 64) return TRUE;
+
+    sgl_window *dst = &ctx->out[ctx->count];
+    dst->hwnd = (uint64_t)(uintptr_t)hwnd;
+    dst->width = w;
+    dst->height = h;
+    dst->title[0] = '\0';
+    WideCharToMultiByte(CP_UTF8, 0, wide, -1, dst->title, (int)sizeof(dst->title), NULL, NULL);
+    if (dst->title[0] != '\0') ctx->count++;
+    return TRUE;
+}
+
+int32_t sgl_windows(sgl_window *windows, int32_t most) {
+    if (!windows || most <= 0) return 0;
+    sgl_enum_ctx ctx = { .out = windows, .most = most, .count = 0 };
+    EnumWindows(sgl_enum_window_cb, (LPARAM)&ctx);
+    return ctx.count;
+}
 #else
 int32_t sgl_screens(sgl_screen *screens, int32_t most) {
     (void)screens, (void)most;
+    return 0;
+}
+
+int32_t sgl_windows(sgl_window *windows, int32_t most) {
+    (void)windows, (void)most;
     return 0;
 }
 #endif

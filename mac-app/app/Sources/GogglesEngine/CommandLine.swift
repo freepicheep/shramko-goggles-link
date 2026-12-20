@@ -5,14 +5,29 @@ import GogglesView
 /// What the app asks for: the arguments of backend/gl_backend.py.
 struct Request: Equatable {
     enum Command: Equatable {
-        case run(Stream), uninstall, detect
+        case run(Stream), bridge(Bridge), uninstall, detect
         var name: String {
             switch self {
             case .run: "run"
+            case .bridge: "bridge"
             case .uninstall: "uninstall"
             case .detect: "detect"
             }
         }
+    }
+
+    struct Bridge: Equatable {
+        var display: Int = 0
+        var fps: Int = 60
+        var megabits: Double = 16.0
+        var goggles2Consent: Bool = false
+    }
+
+    struct Phone: Equatable {
+        var bindAddress: String = "127.0.0.1"
+        var port: UInt16 = 42425
+        var pairingCode: String
+        var expectedFPS: Int = 30
     }
 
     struct Film: Equatable {
@@ -31,6 +46,7 @@ struct Request: Equatable {
         var target: CaptureOptions.Target?
         var film: Film?
         var website: Website?
+        var phone: Phone?
         /// The screen stays where it is while the head turns.
         var space: SpaceScreen?
         var framing = StreamSettings()
@@ -54,16 +70,47 @@ struct Request: Equatable {
         }
         switch rest.popFirst() {
         case "run": command = .run(try Self.stream(rest))
+        case "bridge": command = .bridge(try Self.bridge(rest))
         case "uninstall" where rest.isEmpty: command = .uninstall
         case "detect" where rest.isEmpty: command = .detect
-        default: throw Problem(text: "usage: gl-engine [--watch-parent] run|uninstall|detect")
+        default: throw Problem(text: "usage: gl-engine [--watch-parent] run|bridge|uninstall|detect")
         }
     }
 
     private static let largestBitrate = 60.0
     private static let pictureOptions: Set = ["--source", "--picture", "--pan-x", "--pan-y", "--capture-helper", "--window",
-                                                   "--film", "--film-angle", "--web", "--space-size", "--space-curve"]
+                                                   "--film", "--film-angle", "--web", "--space-size", "--space-curve",
+                                                   "--phone-bind", "--phone-port", "--phone-code", "--phone-fps"]
     private static let senderOptions: Set = ["--display", "--zoom", "--fps", "--preset", "--encoder", "--mbit"]
+
+    private static func bridge(_ arguments: ArraySlice<String>) throws(Problem) -> Bridge {
+        var out = Bridge()
+        var rest = arguments
+        while let flag = rest.popFirst() {
+            switch flag {
+            case "--goggles2-consent":
+                out.goggles2Consent = true
+            case "--display":
+                guard let v = rest.popFirst(), let n = Int(v), (0...15).contains(n) else {
+                    throw Problem(text: "--display must be 0...15")
+                }
+                out.display = n
+            case "--fps":
+                guard let v = rest.popFirst(), let n = Int(v), [60, 100].contains(n) else {
+                    throw Problem(text: "--fps must be 60 or 100 for bridge")
+                }
+                out.fps = n
+            case "--mbit":
+                guard let v = rest.popFirst(), let n = Double(v), (8.0...40.0).contains(n) else {
+                    throw Problem(text: "--mbit must be 8...40 for bridge")
+                }
+                out.megabits = n
+            default:
+                throw Problem(text: "unknown bridge option: \(flag)")
+            }
+        }
+        return out
+    }
 
     /// `--show-fps`, `--space` and the picture options, then `--`, then the sender's.
     private static func stream(_ arguments: ArraySlice<String>) throws(Problem) -> Stream {
@@ -90,13 +137,20 @@ struct Request: Equatable {
                 throw Problem(text: "--source web needs --web with youtube, deovr, simulator or a web address")
             }
             stream.website = Website(start: start, degreesAcross: try angle(picture))
+        case "phone":
+            guard let code = picture["--phone-code"], !code.isEmpty else {
+                throw Problem(text: "--source phone needs --phone-code")
+            }
+            let port = UInt16(try number(picture, "--phone-port", in: 1...65535) ?? 42425)
+            let pfps = Int(try number(picture, "--phone-fps", in: 10...100) ?? 30)
+            stream.phone = Phone(bindAddress: picture["--phone-bind"] ?? "127.0.0.1", port: port, pairingCode: code, expectedFPS: pfps)
         case "desktop":
             if let id = try number(picture, "--window", in: 1...Double(UInt32.max)) {
                 stream.target = .window(UInt32(id))
             } else {
                 stream.target = .display(Int(try number(sender, "--display", in: 0...15) ?? 0))
             }
-        default: throw Problem(text: "--source must be desktop, film, web or test")
+        default: throw Problem(text: "--source must be desktop, film, web, phone or test")
         }
         if arguments[..<split].contains("--space") {
             guard stream.target != nil else { throw Problem(text: "--space needs --source desktop") }

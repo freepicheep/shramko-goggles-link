@@ -68,4 +68,31 @@ public struct Places: Sendable {
             + folders.map { $0.appendingPathComponent("assets/analog_channel_builtin.json") }
         return candidates.first(where: hasSignedPair)
     }
+
+    public var assetsFolder: URL? {
+        let candidates = [folders[0].appendingPathComponent("assets", isDirectory: true)]
+            + folders.map { $0.appendingPathComponent("assets", isDirectory: true) }
+        return candidates.first { isFile($0.appendingPathComponent("community.json")) }
+    }
+
+    public var i18nFolder: URL? {
+        guard let assets = assetsFolder else { return nil }
+        let dir = assets.appendingPathComponent("i18n", isDirectory: true)
+        return isFile(dir.appendingPathComponent("en.json")) ? dir : nil
+    }
+
+    public var communityJSON: URL? {
+        assetsFolder?.appendingPathComponent("community.json")
+    }
+
+    public var version: String {
+        for folder in folders {
+            let url = folder.appendingPathComponent("VERSION")
+            if isFile(url), let text = try? String(contentsOf: url, encoding: .utf8) {
+                let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !clean.isEmpty { return clean }
+            }
+        }
+        return "1.8.0"
+    }
 }

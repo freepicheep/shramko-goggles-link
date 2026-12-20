@@ -1,6 +1,9 @@
 import AppKit
 import Foundation
+import GogglesBridge
 import GogglesDeploy
+import struct GogglesLinkCore.StreamSettings
+import GogglesPhone
 import GogglesProtocol
 import GogglesSession
 import GogglesStream
@@ -84,15 +87,44 @@ public enum Engine {
             throw SessionProblem(.secondCopy, "Goggles Link is already running on this Mac.")
         }
         defer { withExtendedLifetime(lock) {} }
+        if case .bridge(let bridge) = request.command {
+            let awake = KeepAwake()
+            defer { awake.end() }
+            let capture = ScreenFeed(target: .display(bridge.display), framing: StreamSettings(), showsFrameRate: false)
+            let source = MacPictureSource(capture, named: "screen")
+            let opts = BridgeOptions(fps: bridge.fps, megabits: bridge.megabits, goggles2Consent: bridge.goggles2Consent)
+            output.report(.state(.startingStream))
+            let stats = try BridgeSession(bus: MacUSB(), signal: signal, options: opts, log: { output.log($0) }).stream(from: source)
+            output.log("Bridge finished (\(stats.model.displayName), \(stats.framesSent) frames sent, \(stats.framesDropped) dropped).")
+            output.report(.state(.stopped))
+            return
+        }
         let one = session(try adb(environment, signal))
         current.value = one
         switch request.command {
-        case .detect: break
+        case .detect, .bridge: break
         case .uninstall: try one.uninstall()
         case .run(let stream):
             stream.notes.forEach { output.log($0) }
-            // A file that cannot be shown is refused before anything happens on the goggles.
-            let (source, follower) = try source(stream, log: { output.log($0) }, onClose: { signal.request() })
+            let source: any PictureSource
+            let follower: (any HeadFollower)?
+            if let phone = stream.phone {
+                source = PhonePictureSource(
+                    options: PhoneSourceOptions(
+                        bindAddress: phone.bindAddress,
+                        port: phone.port,
+                        pairingCode: phone.pairingCode,
+                        expectedFPS: phone.expectedFPS
+                    ),
+                    log: { output.log($0) }
+                )
+                follower = nil
+            } else {
+                // A file that cannot be shown is refused before anything happens on the goggles.
+                let built = try Self.source(stream, log: { output.log($0) }, onClose: { signal.request() })
+                source = built.0
+                follower = built.1
+            }
             head.value = follower
             let awake = KeepAwake()
             defer { awake.end() }

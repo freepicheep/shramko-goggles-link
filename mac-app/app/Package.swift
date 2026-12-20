@@ -20,6 +20,8 @@ let package = Package(
         // The goggles without Python, ffmpeg and libusb: what core needs from macOS.
         .target(name: "GogglesEngine", dependencies: [
             "GogglesLinkCore",
+            .product(name: "GogglesBridge", package: "core"),
+            .product(name: "GogglesPhone", package: "core"),
             .product(name: "GogglesProtocol", package: "core"),
             .product(name: "GogglesUSB", package: "core"),
             .product(name: "GogglesDeploy", package: "core"),

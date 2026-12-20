@@ -2,10 +2,13 @@
 // Part of Shramko Goggles Link (AGPL-3.0-or-later).
 import Foundation
 import GogglesAnalog
+import GogglesBridge
 import GogglesDeploy
+import GogglesPhone
 import GogglesProtocol
 import GogglesSession
 import GogglesStream
+import GogglesSupport
 import GogglesUSB
 
 /// Ctrl+C is the checked stop: the goggles are back on their own screen when the program ends. When the window is closed or
@@ -31,7 +34,7 @@ public enum Program {
     }
 
     static func run<Bus: USBBus & Sendable>(_ arguments: [String], _ places: Places, on bus: Bus) -> Int32 {
-        let isRun = arguments.contains { ["run", "uninstall", "restore-usb", "analog"].contains($0) }
+        let isRun = arguments.contains { ["run", "bridge", "phone", "uninstall", "restore-usb", "analog"].contains($0) }
         let reporter = Reporter(sendsEvents: arguments.contains(Request.events),
                                 journal: isRun ? Reporter.journal(places.environment) : nil)
         let code = run(arguments, places, bus, reporter)
@@ -46,6 +49,35 @@ public enum Program {
             switch request.command {
             case .help: reporter.say(Request.usage)
             case .screens: listScreens(reporter)
+            case .windows: listWindows(reporter)
+            case .updateCheck:
+                if request.noUpdateCheck || UpdateChecker.isSwitchedOff(arguments: arguments, environment: places.environment) {
+                    reporter.say("Update check is disabled.")
+                } else {
+                    let status = UpdateChecker.checkOnce(force: true, log: reporter.log)
+                    var state = UpdateChecker.loadState(from: UpdateChecker.defaultStateURL(environment: places.environment))
+                    let decision = UpdateChecker.decide(feed: state.feed, state: &state, version: places.version)
+                    if decision.lines.isEmpty {
+                        reporter.say("Up to date (\(places.version), feed status: \(status)).")
+                    } else {
+                        for line in decision.lines { reporter.say(line) }
+                    }
+                }
+            case .report:
+                let preview = ProblemReportBuilder.buildPreview(
+                    input: ProblemReportInput(
+                        appVersion: places.version,
+                        trigger: "user",
+                        includedGroups: ReportGroup.defaultTicked,
+                        pcSummary: "Screens: \(ScreenInfo.all().map(\.name).joined(separator: "; "))"
+                    )
+                )
+                let destination = URL(fileURLWithPath: request.outputFile ?? "shramko-goggles-report.zip")
+                try ProblemReportBuilder.writeZipArchive(preview, to: destination)
+                reporter.say("Saved sanitized problem report ZIP to \(destination.path) (SHA-256: \(preview.sha256))")
+            case .n3Report:
+                reporter.say(N3Diagnostics.consentText)
+                reporter.say(N3Diagnostics.manualInstructions)
             case .analog:
                 try AnalogCommand.run(
                     action: request.analogAction ?? .status,
@@ -54,7 +86,10 @@ public enum Program {
                     bus: bus,
                     reporter: reporter
                 )
-            case .run, .uninstall, .detect, .restoreUSB: try dispatch(request, places, bus, reporter)
+            case .bridge:
+                try dispatchBridge(request, places, bus, reporter)
+            case .run, .phone, .uninstall, .detect, .restoreUSB:
+                try dispatch(request, places, bus, reporter)
             }
             return Exit.ok
         } catch let problem as Request.Problem {
@@ -67,6 +102,9 @@ public enum Program {
         } catch let problem as SessionProblem {
             reporter.problem(problem)
             return problem.code == .secondCopy ? Exit.secondCopy : Exit.problem
+        } catch let bridgeErr as BridgeError {
+            reporter.problem(SessionProblem(.internal, bridgeErr.text))
+            return Exit.problem
         } catch USBError.noDriver(let text) {
             reporter.problem(SessionProblem(.noDriver, text))
             return Exit.problem
@@ -80,6 +118,49 @@ public enum Program {
         let screens = ScreenInfo.all()
         if screens.isEmpty { reporter.say("Windows names no screens.") }
         for screen in screens { reporter.say("--adapter \(screen.id.adapter) --output \(screen.id.output)   \(screen.name)") }
+    }
+
+    private static func listWindows(_ reporter: Reporter) {
+        let windows = WindowInfo.all()
+        if windows.isEmpty { reporter.say("Windows names no visible windows.") }
+        for win in windows { reporter.say("\(win.id)   \(win.label)") }
+    }
+
+    private static func dispatchBridge<Bus: USBBus & Sendable>(
+        _ request: Request,
+        _ places: Places,
+        _ bus: Bus,
+        _ reporter: Reporter
+    ) throws {
+        #if os(Windows)
+        guard let lock = InstanceLock() else { throw SessionProblem(.secondCopy, "Goggles Link is already running on this PC.") }
+        defer { withExtendedLifetime(lock) {} }
+        #endif
+        guard let helper = places.helper else {
+            throw SessionProblem(.encodeFailed, "\(Places.helperName) was not found next to this program. Build it with windows-native\\build.ps1.")
+        }
+        let source = CaptureHelper(program: helper, screen: request.screen, log: reporter.log)
+        if let why = source.probe() {
+            throw SessionProblem(.encodeFailed, "This PC's screen cannot be captured (\(why)). Nothing was done to the goggles.")
+        }
+        let signal = StopSignal()
+        listen(to: request, stop: {
+            if !signal.wasRequested { reporter.say("Stopping Virtual Flight bridge...") }
+            signal.request()
+        }, close: { signal.request() })
+        #if os(Windows)
+        KeepAwake.begin()
+        defer { KeepAwake.end() }
+        #endif
+        let opts = BridgeOptions(
+            fps: request.fps,
+            megabits: request.megabits,
+            goggles2Consent: request.goggles2Consent
+        )
+        reporter.report(.state(.startingStream))
+        let stats = try BridgeSession(bus: bus, signal: signal, options: opts, log: reporter.log).stream(from: source)
+        reporter.log("Bridge finished (\(stats.model.displayName), \(stats.framesSent) frames sent, \(stats.framesDropped) dropped).")
+        reporter.report(.state(.stopped))
     }
 
     private static func dispatch<Bus: USBBus & Sendable>(_ request: Request, _ places: Places, _ bus: Bus,
@@ -106,7 +187,7 @@ public enum Program {
             }
             return try bus.restoreDriver(log: reporter.log)
         }
-        if request.command == .run,
+        if (request.command == .run || request.command == .phone),
            let gate = PanelFacts.standalonePCScreenGate(environment: places.environment, bus: options.gogglesName) {
             throw SessionProblem(.tinkerglass, AnalogCommand.gateMessage(for: gate))
         }
@@ -127,13 +208,27 @@ public enum Program {
         }, close: { session.closeQuickly(because: "the window was closed") })
         if request.command == .uninstall { return try session.uninstall() }
 
-        guard let helper = places.helper else {
-            throw SessionProblem(.encodeFailed, "\(Places.helperName) was not found next to this program. Build it with "
-                                 + "windows-native\\build.ps1.")
-        }
-        let source = CaptureHelper(program: helper, screen: request.screen, log: reporter.log)
-        if let why = source.probe() {
-            throw SessionProblem(.encodeFailed, "This PC's screen cannot be captured (\(why)). Nothing was done to the goggles.")
+        let source: any PictureSource
+        if request.command == .phone {
+            source = PhonePictureSource(
+                options: PhoneSourceOptions(
+                    bindAddress: request.phoneBind,
+                    port: request.phonePort,
+                    pairingCode: request.phoneCode,
+                    expectedFPS: request.phoneFPS
+                ),
+                log: reporter.log
+            )
+        } else {
+            guard let helper = places.helper else {
+                throw SessionProblem(.encodeFailed, "\(Places.helperName) was not found next to this program. Build it with "
+                                     + "windows-native\\build.ps1.")
+            }
+            let cap = CaptureHelper(program: helper, screen: request.screen, log: reporter.log)
+            if let why = cap.probe() {
+                throw SessionProblem(.encodeFailed, "This PC's screen cannot be captured (\(why)). Nothing was done to the goggles.")
+            }
+            source = cap
         }
         #if os(Windows)
         KeepAwake.begin()
@@ -141,7 +236,7 @@ public enum Program {
         #endif
         let opentrack = OpentrackSender(port: request.posePort)
         var stream = StreamOptions()
-        (stream.fps, stream.megabits) = (request.fps, request.megabits)
+        (stream.fps, stream.megabits, stream.idleMinutes) = (request.fps, request.megabits, request.dimStillMinutes)
         reporter.say("Press Ctrl+C to stop.")
         try session.stream(from: source, options: stream, pose: { opentrack?.send($0) })
     }

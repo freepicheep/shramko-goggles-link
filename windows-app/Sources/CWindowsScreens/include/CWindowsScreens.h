@@ -15,3 +15,13 @@ typedef struct {
 
 /// Writes at most `most` screens, returns how many. 0 on every system but Windows.
 int32_t sgl_screens(sgl_screen *screens, int32_t most);
+
+/// A visible titled top-level window on Windows.
+typedef struct {
+    uint64_t hwnd;
+    int32_t width, height;
+    char title[256];
+} sgl_window;
+
+/// Writes at most `most` visible top-level windows, returns how many. 0 on every system but Windows.
+int32_t sgl_windows(sgl_window *windows, int32_t most);

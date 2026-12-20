@@ -13,12 +13,18 @@ struct ProgramTests {
         #expect(request.fps == 50 && request.megabits == 22.5 && request.posePort == 0)
         let plain = try Request(["run"])
         #expect(plain.fps == 100 && plain.megabits == 30 && plain.posePort == 4242 && plain.screen == .init())
+        let bridge = try Request(["bridge", "--fps", "60", "--mbit", "16", "--goggles2-consent"])
+        #expect(bridge.command == .bridge && bridge.fps == 60 && bridge.megabits == 16 && bridge.goggles2Consent)
+        let phone = try Request(["phone", "--phone-bind", "192.168.1.20", "--phone-port", "42425", "--phone-code", "1234", "--phone-fps", "60"])
+        #expect(phone.command == .phone && phone.phoneBind == "192.168.1.20" && phone.phoneCode == "1234" && phone.phoneFPS == 60)
+        let framed = try Request(["run", "--window", "Sim", "--picture", "fill", "--zoom", "1.5", "--pan-x", "40", "--pan-y", "60", "--dim-still", "5"])
+        #expect(framed.windowTitle == "Sim" && framed.picture == .fill && framed.zoom == 1.5 && framed.dimStillMinutes == 5)
         #expect(try !plain.sendsEvents && Request(["detect", "--events"]).sendsEvents)
         #expect(try Request([]).command == .help && Request(["--help"]).command == .help)
     }
 
     @Test(arguments: [["fly"], ["run", "--fps", "60"], ["run", "--fps"], ["run", "--mbit", "61"], ["run", "--mbit", "nan"],
-                      ["run", "--output", "1.5"], ["run", "--output", "-1"], ["run", "--zoom", "1"], ["uninstall", "--fps", "50"],
+                      ["run", "--output", "1.5"], ["run", "--output", "-1"], ["run", "--unknown-flag", "1"], ["uninstall", "--fps", "50"],
                       ["detect", "now"], ["restore-usb", "now"], ["driver-step", "restore"]])
     func badOptions(arguments: [String]) {
         #expect(throws: Request.Problem.self) { try Request(arguments) }

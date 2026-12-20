@@ -16,11 +16,23 @@ public final class WindowModel {
 
     public private(set) var run = RunState()
     public private(set) var screens: [ScreenInfo]
+    public private(set) var windows: [WindowInfo]
     public let analog: AnalogWindowModel
-    public var settings: Settings { didSet { if settings != oldValue { file.write(settings) } } }
+    public let support: SupportWindowModel
+    public var settings: Settings {
+        didSet {
+            if settings != oldValue {
+                file.write(settings)
+                if settings.languageCode != oldValue.languageCode {
+                    support.setLanguage(settings.languageCode)
+                }
+            }
+        }
+    }
 
     private let file: SettingsFile
     private let findScreens: @Sendable () -> [ScreenInfo]
+    private let findWindows: @Sendable () -> [WindowInfo]
     private let launch: Launch
     private var engine: (any Engine)?
     private let streamBusyFlag: Locked<Bool>
@@ -39,8 +51,19 @@ public final class WindowModel {
         let program = environment["GL_ENGINE"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
             ?? here.deletingLastPathComponent().appendingPathComponent(name)
         let busyFlag = Locked(false)
+        let places = Places(environment: environment, program: here)
+        let file = SettingsFile.standard(environment)
+        let initialSettings = file.read()
         let analog = AnalogWindowModel(environment: environment, program: here, sessionBusy: { busyFlag.value })
-        self.init(file: .standard(environment), findScreens: ScreenInfo.all, analog: analog, busyFlag: busyFlag) { arguments, line, ended throws(EngineFailure) in
+        let support = SupportWindowModel(places: places, preferredLanguage: initialSettings.languageCode)
+        self.init(
+            file: file,
+            findScreens: ScreenInfo.all,
+            findWindows: WindowInfo.all,
+            analog: analog,
+            support: support,
+            busyFlag: busyFlag
+        ) { arguments, line, ended throws(EngineFailure) in
             try EngineProcess(program: program, arguments: arguments, line: line, ended: ended)
         }
     }
@@ -48,13 +71,19 @@ public final class WindowModel {
     init(
         file: SettingsFile,
         findScreens: @escaping @Sendable () -> [ScreenInfo],
+        findWindows: @escaping @Sendable () -> [WindowInfo] = { [] },
         analog: AnalogWindowModel = .isolatedForTests(),
+        support: SupportWindowModel = .isolatedForTests(),
         busyFlag: Locked<Bool> = Locked(false),
         launch: @escaping Launch
     ) {
-        (self.file, self.findScreens, self.analog, self.streamBusyFlag, self.launch) = (file, findScreens, analog, busyFlag, launch)
-        settings = file.read()
+        (self.file, self.findScreens, self.findWindows, self.analog, self.support, self.streamBusyFlag, self.launch) =
+            (file, findScreens, findWindows, analog, support, busyFlag, launch)
+        let loaded = file.read()
+        settings = loaded
+        support.setLanguage(loaded.languageCode)
         screens = findScreens()
+        windows = findWindows()
     }
 
     // MARK: - What the views ask
@@ -67,7 +96,14 @@ public final class WindowModel {
     }
 
     /// The program of the last run may still be there for a moment after its last word.
-    public var canStart: Bool { hasAcceptedTerms && engine == nil && !run.isRunning && !analog.blocksPCScreen }
+    public var canStart: Bool {
+        hasAcceptedTerms && engine == nil && !run.isRunning
+            && (settings.mode == .bridge || !analog.blocksPCScreen)
+    }
+
+    public func t(_ key: String, fallback: String) -> String {
+        support.t(key, fallback: fallback)
+    }
 
     // MARK: - Actions
 
@@ -76,6 +112,11 @@ public final class WindowModel {
     public func refreshScreens() {
         let found = findScreens()
         if found != screens { screens = found }
+    }
+
+    public func refreshWindows() {
+        let found = findWindows()
+        if found != windows { windows = found }
     }
 
     public func startStream() {
@@ -93,6 +134,18 @@ public final class WindowModel {
         guard run.canStop else { return }
         run.askToStop()
         engine?.stop()
+    }
+
+    public func buildReportPreview() {
+        let pc = "Screens: \(screens.map(\.name).joined(separator: "; "))"
+        let dev = run.device.map { "\($0.model ?? "unknown") \($0.firmware ?? "")" } ?? "none"
+        support.buildReportPreview(runLogLines: run.log, pcSummary: pc, gogglesSummary: dev)
+    }
+
+    public func exportReportZip() {
+        let pc = "Screens: \(screens.map(\.name).joined(separator: "; "))"
+        let dev = run.device.map { "\($0.model ?? "unknown") \($0.firmware ?? "")" } ?? "none"
+        support.exportReportZip(runLogLines: run.log, pcSummary: pc, gogglesSummary: dev)
     }
 
     private func start(_ kind: RunState.Kind, _ request: Request) {

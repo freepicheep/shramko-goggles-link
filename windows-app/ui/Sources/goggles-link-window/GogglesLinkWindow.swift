@@ -13,12 +13,12 @@ struct GogglesLinkWindow: App {
         WindowGroup(busy ? "Goggles Link (running)" : "Goggles Link") {
             MainView(model: model)
         }
-        .defaultSize(width: Look.width, height: 680)
+        .defaultSize(width: Look.width, height: 740)
     }
 }
 
 enum Look {
-    static let width = 520, margin = 20, spacing = 14
+    static let width = 560, margin = 20, spacing = 14
     static let card = Color.adaptive(light: Color(white: 0.92), dark: Color(white: 0.18))
     static let quiet = Color.gray
 }
@@ -38,6 +38,10 @@ struct MainView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Look.spacing) {
+                TopLanguageBar(model: model)
+                if !model.support.updateBannerLines.isEmpty {
+                    UpdateBannerView(model: model)
+                }
                 if model.hasAcceptedTerms {
                     StatusCard(model: model)
                     if let numbers = model.run.numbers {
@@ -49,21 +53,59 @@ struct MainView: View {
                     }
                     SettingsView(model: model).disabled(model.run.isRunning || model.analog.isBusy)
                     RunButtons(model: model)
-                    if let gate = model.analog.pcScreenGateMessage {
+                    if let gate = model.analog.pcScreenGateMessage, model.settings.mode != .bridge {
                         Text(gate).font(.caption).foregroundColor(.orange).wrapping()
                     }
                     AnalogSection(model: model)
+                    ReportSection(model: model)
+                    CommunitySection(model: model)
+                    N3Section(model: model)
                     LogView(lines: model.run.log)
                 } else {
                     TermsView(accept: model.acceptTerms)
                 }
-                Footer()
+                Footer(model: model)
             }
             .padding(Look.margin)
         }
-        .frame(minWidth: 420, minHeight: 360)
+        .frame(minWidth: 440, minHeight: 380)
         // The goggles are set back first: Stop, then close. If Windows ends the program all the same, the run still stops.
         .windowDismissBehavior((model.run.isRunning || model.analog.isBusy) ? .disabled : .enabled)
+    }
+}
+
+private struct TopLanguageBar: View {
+    let model: WindowModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(model.t("shell.language", fallback: "Language")).font(.caption).foregroundColor(Look.quiet)
+            Picker(of: model.support.languages, selection: Binding(
+                get: { model.support.currentLanguageChoice },
+                set: { if let choice = $0 { model.settings.languageCode = choice.code } }
+            ))
+            Spacer()
+            Button("Check updates") { model.support.checkForUpdatesNow() }
+                .buttonStyle(.borderless)
+                .font(.caption)
+        }
+    }
+}
+
+private struct UpdateBannerView: View {
+    let model: WindowModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(model.support.isSafetyUpdate ? "Safety Update Available" : "Update Available")
+                .font(.title3)
+                .emphasized()
+                .foregroundColor(model.support.isSafetyUpdate ? .orange : .blue)
+            ForEach(model.support.updateBannerLines, id: \.self) { line in
+                Text(line).font(.caption).wrapping()
+            }
+        }
+        .card()
     }
 }
 
@@ -104,6 +146,9 @@ private struct StatusCard: View {
             if let device = model.run.device, let name = device.model {
                 Text(name + (device.firmware.map { ", firmware \($0)" } ?? "")).font(.caption).foregroundColor(Look.quiet)
             }
+            if !model.support.updateStatusText.isEmpty {
+                Text(model.support.updateStatusText).font(.caption).foregroundColor(Look.quiet)
+            }
         }
         .card()
     }
@@ -132,29 +177,68 @@ private struct NumberCard: View {
 private struct SettingsView: View {
     let model: WindowModel
 
-    /// What a picker shows is the text of its values.
     private struct Rate: Equatable, CustomStringConvertible {
         let fps: Int
         var description: String { "up to \(fps) a second" }
     }
 
     var body: some View {
+        let rates = model.settings.mode == .bridge ? Settings.bridgeRates : Settings.rates
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Text("Screen").frame(width: 90, alignment: .leading)
-                if model.screens.isEmpty {
-                    Text("none found").foregroundColor(Look.quiet)
-                } else {
-                    Picker(of: model.screens.map(\.name), selection: Binding(
-                        get: { model.screen?.name },
-                        set: { name in model.settings.screen = model.screens.first { $0.name == name }?.id }))
-                }
-                Button("Look again", action: model.refreshScreens).fixedSize()
+                Text("Mode").frame(width: 90, alignment: .leading)
+                Picker(of: StreamMode.allCases, selection: Binding(
+                    get: { model.settings.mode },
+                    set: { if let m = $0 { model.settings.mode = m } }
+                ))
             }
+
+            if model.settings.mode == .phone {
+                HStack(spacing: 10) {
+                    Text("Bind IP").frame(width: 90, alignment: .leading)
+                    TextField("127.0.0.1 or local IPv4", text: Binding(
+                        get: { model.settings.phoneBind },
+                        set: { model.settings.phoneBind = $0 }
+                    ))
+                }
+                HStack(spacing: 10) {
+                    Text("Pairing code").frame(width: 90, alignment: .leading)
+                    TextField("Shared code", text: Binding(
+                        get: { model.settings.phoneCode },
+                        set: { model.settings.phoneCode = $0 }
+                    ))
+                }
+            } else {
+                HStack(spacing: 10) {
+                    Text("Screen").frame(width: 90, alignment: .leading)
+                    if model.screens.isEmpty {
+                        Text("none found").foregroundColor(Look.quiet)
+                    } else {
+                        Picker(of: model.screens.map(\.name), selection: Binding(
+                            get: { model.screen?.name },
+                            set: { name in model.settings.screen = model.screens.first { $0.name == name }?.id }))
+                    }
+                    Button("Look again", action: model.refreshScreens).fixedSize()
+                }
+                if model.settings.mode == .goggles3 {
+                    HStack(spacing: 10) {
+                        Text("Window").frame(width: 90, alignment: .leading)
+                        let choices = ["Entire screen"] + model.windows.map(\.title)
+                        Picker(of: choices, selection: Binding(
+                            get: { model.settings.windowTitle ?? "Entire screen" },
+                            set: { picked in
+                                model.settings.windowTitle = (picked == nil || picked == "Entire screen") ? nil : picked
+                            }
+                        ))
+                        Button("Refresh", action: model.refreshWindows).fixedSize()
+                    }
+                }
+            }
+
             HStack(spacing: 10) {
                 Text("Pictures").frame(width: 90, alignment: .leading)
-                Picker(of: Settings.rates.map(Rate.init), selection: Binding(
-                    get: { Rate(fps: model.settings.fps) },
+                Picker(of: rates.map(Rate.init), selection: Binding(
+                    get: { Rate(fps: rates.contains(model.settings.fps) ? model.settings.fps : rates[0]) },
                     set: { if let rate = $0 { model.settings.fps = rate.fps } }))
             }
             HStack(spacing: 10) {
@@ -163,9 +247,31 @@ private struct SettingsView: View {
                        in: Settings.megabitRange)
                 Text("\(Int(model.settings.megabits)) Mbit/s").frame(width: 80, alignment: .trailing)
             }
-            Toggle("Send the head pose to opentrack (UDP port 4242)", isOn: Binding(
-                get: { model.settings.sendsPose }, set: { model.settings.sendsPose = $0 }))
-                .toggleStyle(.checkbox)
+
+            if model.settings.mode == .goggles3 {
+                HStack(spacing: 10) {
+                    Text("Zoom").frame(width: 90, alignment: .leading)
+                    Slider(value: Binding(get: { model.settings.zoom }, set: { model.settings.zoom = ($0 * 10).rounded() / 10 }),
+                           in: Settings.zoomRange)
+                    Text("\(String(format: "%.1fx", model.settings.zoom))").frame(width: 50, alignment: .trailing)
+                }
+                HStack(spacing: 10) {
+                    Text("Dim still").frame(width: 90, alignment: .leading)
+                    Slider(value: Binding(get: { model.settings.dimStillMinutes }, set: { model.settings.dimStillMinutes = $0.rounded() }),
+                           in: Settings.dimRange)
+                    Text(model.settings.dimStillMinutes == 0 ? "Off" : "\(Int(model.settings.dimStillMinutes)) min")
+                        .frame(width: 60, alignment: .trailing)
+                }
+                Toggle("Send the head pose to opentrack (UDP port 4242)", isOn: Binding(
+                    get: { model.settings.sendsPose }, set: { model.settings.sendsPose = $0 }))
+                    .toggleStyle(.checkbox)
+            }
+
+            if model.settings.mode == .bridge {
+                Toggle("Allow experimental DJI Goggles 2 (not needed for DJI Goggles Integra)", isOn: Binding(
+                    get: { model.settings.goggles2Consent }, set: { model.settings.goggles2Consent = $0 }))
+                    .toggleStyle(.checkbox)
+            }
         }
     }
 }
@@ -177,9 +283,9 @@ private struct RunButtons: View {
     var body: some View {
         HStack(spacing: 10) {
             if model.run.isRunning {
-                Button("Stop", action: model.stop).disabled(!model.run.canStop)
+                Button(model.t("shell.stop", fallback: "Stop"), action: model.stop).disabled(!model.run.canStop)
             } else {
-                Button("Connect", action: model.startStream).disabled(!model.canStart)
+                Button(model.t("shell.start", fallback: "Connect"), action: model.startStream).disabled(!model.canStart)
             }
             Spacer()
             Button("Remove the receiver from the goggles…") { asksToUninstall = true }.disabled(!model.canStart)
@@ -199,7 +305,7 @@ private struct AnalogSection: View {
     var body: some View {
         let analog = model.analog
         VStack(alignment: .leading, spacing: 8) {
-            Button(isOpen ? "Hide Analog FPV (alpha)" : "Analog FPV (alpha)") {
+            Button(isOpen ? "Hide Analog FPV (alpha)" : model.t("shell.analog_button", fallback: "Analog FPV (alpha)")) {
                 isOpen.toggle()
                 if isOpen {
                     analog.openExternalURL = { openURL($0) }
@@ -211,9 +317,7 @@ private struct AnalogSection: View {
             if isOpen {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        if analog.isBusy {
-                            ProgressView()
-                        }
+                        if analog.isBusy { ProgressView() }
                         Text(analog.title).font(.title3).emphasized()
                     }
                     Text(analog.detail).wrapping()
@@ -272,6 +376,112 @@ private struct AnalogSection: View {
     }
 }
 
+private struct ReportSection: View {
+    let model: WindowModel
+    @State private var isOpen = false
+
+    var body: some View {
+        let support = model.support
+        VStack(alignment: .leading, spacing: 8) {
+            Button(isOpen ? "Hide problem report" : model.t("shell.report_a_problem", fallback: "Report a problem")) {
+                isOpen.toggle()
+            }
+            .buttonStyle(.borderless)
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Sanitized locally before export. Groups 4 and 5 are opt-in only.").font(.caption).foregroundColor(Look.quiet).wrapping()
+                    Toggle("1. Run log and picture timeline", isOn: Binding(get: { support.includeRunLog }, set: { support.includeRunLog = $0 }))
+                        .toggleStyle(.checkbox)
+                    Toggle("2. PC hardware and screens", isOn: Binding(get: { support.includePCInfo }, set: { support.includePCInfo = $0 }))
+                        .toggleStyle(.checkbox)
+                    Toggle("3. Goggles model and state", isOn: Binding(get: { support.includeGogglesState }, set: { support.includeGogglesState = $0 }))
+                        .toggleStyle(.checkbox)
+                    Toggle("4. Foreground program when stopped", isOn: Binding(get: { support.includeForegroundApp }, set: { support.includeForegroundApp = $0 }))
+                        .toggleStyle(.checkbox)
+                    Toggle("5. Personal note or e-mail", isOn: Binding(get: { support.includeNoteAndContact }, set: { support.includeNoteAndContact = $0 }))
+                        .toggleStyle(.checkbox)
+
+                    if support.includeNoteAndContact {
+                        TextField("What happened?", text: Binding(get: { support.reportNote }, set: { support.reportNote = $0 }))
+                        TextField("Optional contact e-mail", text: Binding(get: { support.reportContact }, set: { support.reportContact = $0 }))
+                    }
+
+                    HStack(spacing: 8) {
+                        Button("Preview") { model.buildReportPreview() }
+                        Button("Export sanitized ZIP") { model.exportReportZip() }
+                    }
+                    if !support.reportExportStatus.isEmpty {
+                        Text(support.reportExportStatus).font(.caption).foregroundColor(Look.quiet).wrapping()
+                    }
+                }
+                .card()
+            }
+        }
+    }
+}
+
+private struct CommunitySection: View {
+    let model: WindowModel
+    @Environment(\.openURL) private var openURL
+    @State private var isOpen = false
+
+    var body: some View {
+        let support = model.support
+        VStack(alignment: .leading, spacing: 8) {
+            Button(isOpen ? "Hide community" : model.t("shell.community", fallback: "Community")) {
+                isOpen.toggle()
+            }
+            .buttonStyle(.borderless)
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(support.communityAuthorLine).emphasized().wrapping()
+                    ForEach(support.communityJoinItems) { item in
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let url = item.url {
+                                Button(item.title) { openURL(url) }.buttonStyle(.borderless)
+                            } else {
+                                Text(item.title).emphasized()
+                            }
+                            Text(item.detail).font(.caption).foregroundColor(Look.quiet).wrapping()
+                        }
+                    }
+                    if !support.communityPeople.isEmpty {
+                        Text("Contributors (\(support.communityPeople.count)+)").font(.caption).emphasized()
+                        ForEach(support.communityPeople.prefix(10)) { person in
+                            Text("• \(person.name): \(person.what)").font(.caption).wrapping()
+                        }
+                    }
+                }
+                .card()
+            }
+        }
+    }
+}
+
+private struct N3Section: View {
+    let model: WindowModel
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(isOpen ? "Hide N3 diagnostics" : "DJI Goggles N3 diagnostics (read-only)") {
+                isOpen.toggle()
+            }
+            .buttonStyle(.borderless)
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(model.support.n3ConsentText).font(.caption).wrapping()
+                    Text(model.support.n3ManualInstructions).font(.caption).fontDesign(.monospaced).wrapping()
+                }
+                .card()
+            }
+        }
+    }
+}
+
 private struct LogView: View {
     let lines: [String]
     @State private var isOpen = false
@@ -295,6 +505,7 @@ private struct LogView: View {
 
 /// Origin and licence: the notice the AGPL asks a program to show.
 private struct Footer: View {
+    let model: WindowModel
     @Environment(\.openURL) private var openURL
 
     var body: some View {
