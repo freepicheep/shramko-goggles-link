@@ -63,7 +63,7 @@ jobs:
           cd mac-app/app
           export GL_SNAPSHOT_DIR="$GITHUB_WORKSPACE/build/mac-shots" GL_DEV_ROOT="$PWD/Resources"
           mkdir -p "$GL_SNAPSHOT_DIR"
-          swift test --no-parallel > swift-test.log 2>&1 || { tail -80 swift-test.log; exit 1; }
+          swift test --no-parallel > swift-test.log 2>&1 || { grep -E "✘|Issue|Expectation|error:" swift-test.log | tail -80; tail -40 swift-test.log; exit 1; }
           tail -3 swift-test.log
       - name: Pinned downloads (adb)
         timeout-minutes: 10

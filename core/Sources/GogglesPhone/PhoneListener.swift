@@ -315,7 +315,11 @@ public final class PhoneTCPListener: @unchecked Sendable {
         guard client != invalidPhoneSocket else { throw .failed("accept() failed") }
         var ipBuf = [CChar](repeating: 0, count: 64)
         let peerIP: String = withUnsafePointer(to: &peer.sin_addr) { ptr in
+            #if os(Windows)
+            _ = inet_ntop(AF_INET, ptr, &ipBuf, ipBuf.count)
+            #else
             _ = inet_ntop(AF_INET, ptr, &ipBuf, socklen_t(ipBuf.count))
+            #endif
             let bytes = ipBuf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
             return String(decoding: bytes, as: UTF8.self)
         }
