@@ -42,17 +42,17 @@ public enum Duml {
         (0..<8).reduce(UInt16(i)) { c, _ in c & 1 == 1 ? (c >> 1) ^ 0x8408 : c >> 1 }
     }
 
-    static func crc8(_ data: some Sequence<UInt8>) -> UInt8 {
+    public static func crc8(_ data: some Sequence<UInt8>) -> UInt8 {
         data.reduce(0x77) { table8[Int($0 ^ $1)] }
     }
 
-    static func crc16(_ data: some Sequence<UInt8>) -> UInt16 {
+    public static func crc16(_ data: some Sequence<UInt8>) -> UInt16 {
         data.reduce(0x3692) { table16[Int(UInt8(truncatingIfNeeded: $0) ^ $1)] ^ ($0 >> 8) }
     }
 
     // MARK: - Packets
 
-    static func frame(_ body: [UInt8]) -> [UInt8] {
+    public static func frame(_ body: [UInt8]) -> [UInt8] {
         let length = body.count + 6
         precondition(length < 1024, "a DUML frame has an 11-bit length, of which this program uses 10")
         var out: [UInt8] = [0x55, UInt8(length & 0xFF), UInt8((length >> 8) & 3) | 4]

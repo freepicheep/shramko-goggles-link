@@ -49,9 +49,18 @@ public final class PictureSink: Sendable {
     let arrivals: Locked<Arrivals>
     private let signal: StopSignal
 
-    init(fps: Int, keyframeSeconds: Int, signal: StopSignal) {
+    public init(fps: Int, keyframeSeconds: Int, signal: StopSignal) {
         arrivals = Locked(Arrivals(queue: FreshQueue(fps: fps, keyframeSeconds: Double(keyframeSeconds), now: signal.now)))
         self.signal = signal
+    }
+
+    public func takeNext() -> (picture: [UInt8], isKey: Bool)? {
+        let now = signal.now
+        return arrivals.with { $0.queue.pick(at: now) }
+    }
+
+    public var failure: SourceFailure? {
+        arrivals.with { $0.failure }
     }
 
     public func deliver(_ picture: [UInt8], isKey: Bool) {

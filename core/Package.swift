@@ -23,6 +23,7 @@ let package = Package(
         .library(name: "GogglesSession", targets: ["GogglesSession"]),
         .library(name: "GogglesView", targets: ["GogglesView"]),
         .library(name: "GogglesAnalog", targets: ["GogglesAnalog"]),
+        .library(name: "GogglesBridge", targets: ["GogglesBridge"]),
     ],
     dependencies: packages,
     targets: [
@@ -47,6 +48,8 @@ let package = Package(
         .target(name: "GogglesView", dependencies: ["GogglesProtocol"]),
         // Analog FPV: signed channel, package store, runner, coexist rules and the panel state machine.
         .target(name: "GogglesAnalog", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesDeploy"] + hashing),
+        // Virtual Flight bridge for DJI Goggles Integra (ZV901) and DJI Goggles 2 (ZV900) with 56 KB frame guard.
+        .target(name: "GogglesBridge", dependencies: ["GogglesProtocol", "GogglesUSB", "GogglesStream"]),
         // The tests read Golden/ where it lies: as resources, the folders broke the build on Windows (Swift 6.4).
         // Simulated goggles for several test targets.
         .target(name: "TestSupport", dependencies: ["GogglesProtocol", "GogglesDeploy", "GogglesStream"],
@@ -66,6 +69,7 @@ let package = Package(
         .testTarget(name: "GogglesViewTests", dependencies: ["GogglesView", "GogglesProtocol"], exclude: ["Golden"]),
         .testTarget(name: "GogglesAnalogTests", dependencies: ["GogglesAnalog", "GogglesProtocol", "GogglesUSB", "GogglesDeploy"] + hashing,
                     exclude: ["Golden"]),
+        .testTarget(name: "GogglesBridgeTests", dependencies: ["GogglesBridge", "GogglesProtocol", "GogglesUSB", "GogglesStream"]),
     ],
     swiftLanguageModes: [.v6]
 )
