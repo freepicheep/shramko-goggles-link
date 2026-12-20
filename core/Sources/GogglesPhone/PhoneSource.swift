@@ -42,7 +42,6 @@ public final class PhonePictureSource: PictureSource, @unchecked Sendable {
     private let lock = NSLock()
     private var listener: PhoneTCPListener?
     private var activeConnection: PhoneTCPConnection?
-    private var worker: Thread?
     private var stopped = false
     private var boundPortValue: UInt16 = 0
 
@@ -70,12 +69,9 @@ public final class PhonePictureSource: PictureSource, @unchecked Sendable {
         }
         log("Listening for phone stream on \(validatedAddress):\(srv.boundPort)")
 
-        let thread = Thread { [weak self] in
+        Thread.detachNewThread { [weak self] in
             self?.runLoop(listener: srv, sink: sink)
         }
-        thread.name = "GogglesPhone.PhonePictureSource"
-        lock.withLock { worker = thread }
-        thread.start()
     }
 
     public func requestKeyPicture() {}

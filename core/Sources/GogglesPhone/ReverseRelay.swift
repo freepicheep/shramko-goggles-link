@@ -34,11 +34,9 @@ public final class ReverseRelay: @unchecked Sendable {
         self.log = log
         log("LISTENING dev=127.0.0.1:\(devListener.boundPort) pc=127.0.0.1:\(pcListener.boundPort)")
         done.enter()
-        let thread = Thread { [weak self] in
+        Thread.detachNewThread { [weak self] in
             self?.serve()
         }
-        thread.name = "GogglesPhone.ReverseRelay"
-        thread.start()
     }
 
     public func stop() {
@@ -91,16 +89,16 @@ public final class ReverseRelay: @unchecked Sendable {
 
         let pipeGroup = DispatchGroup()
         pipeGroup.enter()
-        Thread { [weak self] in
+        Thread.detachNewThread { [weak self] in
             self?.pipe(name: "DEV->PC", src: cDev, dst: cPC)
             pipeGroup.leave()
-        }.start()
+        }
 
         pipeGroup.enter()
-        Thread { [weak self] in
+        Thread.detachNewThread { [weak self] in
             self?.pipe(name: "PC->DEV", src: cPC, dst: cDev)
             pipeGroup.leave()
-        }.start()
+        }
 
         pipeGroup.wait()
         log("RELAY_DONE")

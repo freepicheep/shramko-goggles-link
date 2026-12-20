@@ -229,7 +229,9 @@ public enum N3Diagnostics {
         ]
         for (idx, row) in rows.enumerated() {
             let label = row.verdict == .differs ? row.verdict.rawValue.uppercased() : row.verdict.rawValue
-            lines.append(String(format: "%2d. %-14s %@", idx + 1, (row.spec.key as NSString).utf8String!, label))
+            let num = idx + 1 < 10 ? " \(idx + 1)" : "\(idx + 1)"
+            let paddedKey = row.spec.key.padding(toLength: 14, withPad: " ", startingAt: 0)
+            lines.append("\(num). \(paddedKey) \(label)")
             lines.append("    step: \(row.spec.step)")
             lines.append("    read: \(row.spec.command)  ->  \(row.rawLine)")
         }

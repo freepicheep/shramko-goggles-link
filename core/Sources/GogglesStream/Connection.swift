@@ -166,7 +166,7 @@ private enum System {
         #if canImport(Darwin)
         0
         #else
-        Int32(MSG_NOSIGNAL.rawValue)
+        Int32(MSG_NOSIGNAL)
         #endif
     }
 
