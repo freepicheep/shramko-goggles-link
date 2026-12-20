@@ -39,7 +39,20 @@ public enum Engine {
         (thread.name, thread.qualityOfService, thread.stackSize) = ("engine", .userInteractive, 8 << 20)
         // A window needs the whole event loop.
         let hasWindow = zip(arguments, arguments.dropFirst()).contains { $0 == ("--source", "web") }
-        if hasWindow { MainActor.assumeIsolated { _ = NSApplication.shared.setActivationPolicy(.regular) } }
+        let needsCapture = (arguments.contains("run") && !zip(arguments, arguments.dropFirst()).contains {
+            $0 == ("--source", "test") || $0 == ("--source", "phone")
+        }) || arguments.contains("bridge")
+        if hasWindow || needsCapture {
+            MainActor.assumeIsolated {
+                // gl-engine lives inside Contents/MacOS/ of the .app bundle: set the activation
+                // policy *before* touching CoreGraphics/WindowServer, otherwise macOS bounces a
+                // second "Shramko Goggles Link" icon in the Dock.
+                _ = NSApplication.shared.setActivationPolicy(hasWindow ? .regular : .prohibited)
+            }
+            // A command-line tool has no connection to the window server until it asks for one.
+            // Capturing a single window needs it and aborts without (CGS_REQUIRE_INIT).
+            _ = CGMainDisplayID()
+        }
         thread.start()
         if hasWindow { MainActor.assumeIsolated { NSApplication.shared.run() } }
         dispatchMain()
