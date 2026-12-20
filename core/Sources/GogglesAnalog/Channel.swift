@@ -101,14 +101,43 @@ public struct ChannelFirmware: Equatable, Sendable {
     public let versions: [ChannelVersion]
 }
 
+public struct ChannelModelEntry: Equatable, Sendable {
+    public let product: String
+    public let name: String
+    public let needs: String
+    public let firmwares: [String: ChannelFirmware]
+}
+
 public struct ValidatedChannel: Equatable, Sendable {
     public let contract: Int
     public let serial: Int64
     public let published: String
     public let questions: [String]
     public let firmwares: [String: ChannelFirmware]
+    /// 1.8.1: top-level `models` entries for goggles other than Goggles 3 (e.g. N3 `e3t_zv300`, Goggles 2 `e3t_zv900`).
+    public let models: [String: ChannelModelEntry]
     public let signer: String?
     public let withdrawn: [String]
+
+    public init(
+        contract: Int,
+        serial: Int64,
+        published: String,
+        questions: [String],
+        firmwares: [String: ChannelFirmware],
+        models: [String: ChannelModelEntry] = [:],
+        signer: String?,
+        withdrawn: [String]
+    ) {
+        self.contract = contract
+        self.serial = serial
+        self.published = published
+        self.questions = questions
+        self.firmwares = firmwares
+        self.models = models
+        self.signer = signer
+        self.withdrawn = withdrawn
+    }
 }
 
 public struct ChannelOffer: Equatable, Sendable {
@@ -270,12 +299,25 @@ public enum AnalogChannel {
             throw ChannelError(.field, "firmwares")
         }
 
-        // F2: signer rule and withdrawals inspect EVERY entry of EVERY model before the Goggles 3 filter.
+        // F2: signer rule and withdrawals inspect EVERY entry of EVERY model (including top-level `models`) before filtering.
         var rawVersions: [[String: JSONValue]] = []
         for fw in fws {
             if let fwObj = fw.objectValue, let vs = fwObj["versions"]?.arrayValue {
                 for v in vs {
                     if let vObj = v.objectValue { rawVersions.append(vObj) }
+                }
+            }
+        }
+        if let ms = obj["models"]?.arrayValue {
+            for m in ms {
+                if let mFws = m.objectValue?["firmwares"]?.arrayValue {
+                    for fw in mFws {
+                        if let vs = fw.objectValue?["versions"]?.arrayValue {
+                            for v in vs {
+                                if let vObj = v.objectValue { rawVersions.append(vObj) }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -311,15 +353,73 @@ public enum AnalogChannel {
             firmwares[key] = ChannelFirmware(key: key, name: name, device: device, incremental: inc, versions: parsedVersions)
         }
 
+        let models = parseOtherModels(obj)
+
         return ValidatedChannel(
             contract: Int(contract),
             serial: serial,
             published: published,
             questions: questions,
             firmwares: firmwares,
+            models: models,
             signer: signer,
             withdrawn: withdrawn
         )
+    }
+
+    /// 1.8.1: reads top-level `models` for non-Goggles-3 goggles (N3 / Goggles 2).
+    /// Any invalid entry, duplicate product, `e3t_zv902`, or entry listing a denied write path is set aside cleanly.
+    private static func parseOtherModels(_ obj: [String: JSONValue]) -> [String: ChannelModelEntry] {
+        guard let ms = obj["models"]?.arrayValue, ms.count <= 20 else { return [:] }
+        let rawProducts: [String] = ms.compactMap {
+            $0.objectValue?["product"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        var out: [String: ChannelModelEntry] = [:]
+        for (i, mVal) in ms.enumerated() {
+            guard let m = mVal.objectValue,
+                  let product = m["product"]?.stringValue,
+                  product.wholeMatch(of: /[a-z0-9_]{1,40}/) != nil,
+                  product != AnalogChannelConstants.defaultDevice,
+                  rawProducts.filter({ $0 == product.lowercased() }).count == 1 else { continue }
+            guard let modelWrites = try? parseLines(m["writes"] ?? .array([]), maxCount: 20, cap: 200, where: "models[\(i)].writes"),
+                  !modelWrites.contains(where: WritePolicy.neverWrittenForModel),
+                  let name = try? parseText(m["name"], cap: 40, where: "models[\(i)].name"),
+                  let needs = try? parseText(m["needs"] ?? .string(""), cap: 40, where: "models[\(i)].needs"),
+                  let fws = m["firmwares"]?.arrayValue, fws.count <= 20 else { continue }
+
+            var parsedFws: [String: ChannelFirmware] = [:]
+            var ok = true
+            for (fi, fwVal) in fws.enumerated() {
+                guard let fw = fwVal.objectValue,
+                      let inc = fw["incremental"]?.stringValue,
+                      inc.wholeMatch(of: /[0-9]{1,12}/) != nil,
+                      parsedFws[inc] == nil,
+                      let fwName = try? parseText(fw["name"], cap: 40, where: "models[\(i)].firmwares[\(fi)].name"),
+                      let vs = fw["versions"]?.arrayValue, vs.count <= 30 else {
+                    ok = false; break
+                }
+                var parsedVersions: [ChannelVersion] = []
+                for (vi, vVal) in vs.enumerated() {
+                    guard var vObj = vVal.objectValue, let rawStatus = vObj["status"]?.stringValue,
+                          (AnalogChannelConstants.statuses.contains(rawStatus) || rawStatus == "experimental") else {
+                        ok = false; break
+                    }
+                    if rawStatus == "experimental" { vObj["status"] = .string("test") }
+                    if vObj["writes"] == nil { vObj["writes"] = .array(modelWrites.map(JSONValue.string)) }
+                    guard let parsed = try? parseVersion(.object(vObj), where: "models[\(i)].firmwares[\(fi)].versions[\(vi)]"),
+                          !parsed.writes.contains(where: WritePolicy.neverWrittenForModel) else {
+                        ok = false; break
+                    }
+                    parsedVersions.append(parsed)
+                }
+                if !ok { break }
+                parsedFws[inc] = ChannelFirmware(key: "\(product)/\(inc)", name: fwName, device: product, incremental: inc, versions: parsedVersions)
+            }
+            if ok {
+                out[product] = ChannelModelEntry(product: product, name: name, needs: needs, firmwares: parsedFws)
+            }
+        }
+        return out
     }
 
     private static func claimsPermanent(_ v: [String: JSONValue]) -> Bool {

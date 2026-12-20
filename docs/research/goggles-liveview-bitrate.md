@@ -6,7 +6,7 @@ Read-only: public sources only, no commands on any goggles.
 
 ## The question
 
-The receiver starts the Goggles 3 liveview (OTG Wired Connection + LiveView sharing: the goggles
+The receiver starts the Goggles 3 liveview ("OTG Wired Connection to Computer" + "Share Liveview to Mobile Device via Wi-Fi": the goggles
 appear as a RNDIS network adapter and stream UDP from 192.168.60.2:9003) with a fixed 48-byte
 handshake — `create_handshake()` in
 [tools/goggles-recv/live_protocol.py](../../tools/goggles-recv/live_protocol.py). Some of its bytes

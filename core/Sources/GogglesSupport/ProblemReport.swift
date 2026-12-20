@@ -109,7 +109,45 @@ public struct ReportSanitizer: Sendable {
             return Self.allowedGUIDs.contains(upper) ? m[0] : tag(upper, prefix: "guid")
         }
 
-        // 7. Username & hostname whole-word masking (respecting stopWords)
+        // 7. 1.8.1 serial-number masking (review 3ef20ed0 & aba57bae):
+        //    adb devices -l space-padded serials (never HH:MM:SS timestamps), adb -s <serial>,
+        //    serialno= / [ro.boot.serialno]: [...], and standalone 13-20 char lowercase hex serials
+        //    (preserving hashes right after sha256/commit/hash labels).
+        let adbStates = "device|offline|unauthorized|authorizing|connecting|connected|disconnected|no permissions|recovery|rescue|sideload|bootloader|host|unknown"
+        text = replaceRegex(text, pattern: #"(?m)^([ \t]*)(?!\d{1,2}:\d{2}:\d{2}(?:[.,]\d+)?(?:\s|$))((?=\S*\d)\S{6,})([ \t]+(?:"# + adbStates + #")\b)"#) { m in
+            guard m.count >= 4 else { return m[0] }
+            return "\(m[1])\(tag(m[2], prefix: "serial"))\(m[3])"
+        }
+        text = replaceRegex(text, pattern: #"(?i)(\bserial(?:no|_?number| number)?\]?[ \t]*[=:][ \t]*\[?)([A-Za-z0-9]{6,32})(?![A-Za-z0-9])"#) { m in
+            guard m.count >= 3 else { return m[0] }
+            return "\(m[1])\(tag(m[2], prefix: "serial"))"
+        }
+        text = replaceRegex(text, pattern: #"(?i)(\badb(?:\.exe)?["']?(?:[ \t]*,[ \t]*["']?|[ \t]+)-s["']?(?:[ \t]*,[ \t]*["']?|[ \t]+))((?=\S*\d)[A-Za-z0-9._:-]{6,})"#) { m in
+            guard m.count >= 3 else { return m[0] }
+            return "\(m[1])\(tag(m[2], prefix: "serial"))"
+        }
+        // Standalone 13-20 char lowercase hex serials, excluding hashes preceded by sha256/commit/hash labels
+        if let hexRegex = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_:-])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{13,20}(?![A-Za-z0-9_:-])"#),
+           let labelRegex = try? NSRegularExpression(pattern: #"(?i)\b(?:sha(?:1|224|256|384|512)?(?:sum)?|md5(?:sum)?|hash|digest|commit|head|rev(?:ision)?)\b[ \t]*[:=]?[ \t]*$"#) {
+            let ns = text as NSString
+            let matches = hexRegex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+            var result = text
+            for match in matches.reversed() {
+                let loc = match.range.location
+                let prefixStart = max(0, loc - 24)
+                let prefix = ns.substring(with: NSRange(location: prefixStart, length: loc - prefixStart))
+                if labelRegex.firstMatch(in: prefix, range: NSRange(location: 0, length: (prefix as NSString).length)) != nil {
+                    continue
+                }
+                let matched = ns.substring(with: match.range)
+                if let range = Range(match.range, in: result) {
+                    result.replaceSubrange(range, with: tag(matched, prefix: "serial"))
+                }
+            }
+            text = result
+        }
+
+        // 8. Username & hostname whole-word masking (respecting stopWords)
         for (rawWord, prefix) in [(username, "user"), (hostname, "host")] {
             guard let word = rawWord?.trimmingCharacters(in: .whitespacesAndNewlines),
                   word.count >= 3,

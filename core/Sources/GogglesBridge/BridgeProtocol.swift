@@ -23,6 +23,10 @@ public enum BridgeConstants {
 
     public static let fpsChoices = [60, 100]
     public static let bitrateChoices = [8, 10, 12, 16, 20, 24, 30, 32, 40]
+    /// 1.8.1 (goggles-bridge 0.3.1 #54): optional user-supplied FFmpeg path, read for Goggles 2 (ZV900) only.
+    public static let gogglesFFmpegEnv = "GOGGLES_FFMPEG"
+    /// 1.8.1: optional override for Goggles 2 encoder command (`160` default).
+    public static let bridgeEncEnv = "SHRAMKO_BRIDGE_ENC"
 }
 
 public enum BridgeModel: String, Equatable, Sendable, CaseIterable {
@@ -38,6 +42,25 @@ public enum BridgeModel: String, Equatable, Sendable, CaseIterable {
 
     /// Contract C1: Goggles 2 requires explicit risk consent; Integra does not.
     public var requiresRiskConsent: Bool { self == .goggles2 }
+
+    /// 1.8.1 (lane 181-g2): Goggles 2 (ZV900) uses goggles-bridge's own encoder command (`160`: IDR every 3s,
+    /// every 0.1s during first 3s) so Goggles 2 that miss the opening keyframe recover quickly.
+    public var usesUpstreamGoggles2EncoderDefaults: Bool { self == .goggles2 }
+
+    /// Validates `GOGGLES_FFMPEG` override: allowed for Goggles 2 (`ZV900`) ONLY, and only as an absolute file path.
+    public static func gogglesFFmpegProblem(path: String, model: BridgeModel?) -> String? {
+        guard model == .goggles2 else {
+            return "it is read for a Goggles 2 (E3T ZV900) only; this device is \(model?.rawValue ?? "not identified")"
+        }
+        let url = URL(fileURLWithPath: path)
+        let isAbs = path.hasPrefix("/") || (path.count >= 3 && path.dropFirst().hasPrefix(":\\")) || (path.count >= 3 && path.dropFirst().hasPrefix(":/"))
+        guard isAbs else { return "not an absolute path" }
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), !isDir.boolValue else {
+            return "no such file"
+        }
+        return nil
+    }
 }
 
 public enum BridgeTemplateName: String, Equatable, Hashable, Sendable, CaseIterable {

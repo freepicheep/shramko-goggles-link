@@ -90,7 +90,7 @@ struct MainView: View {
 
     private var receiveTab: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            ReceiveTab(isSending: model.snapshot.isStreaming)
+            ReceiveTab(model: model)
         }
     }
 

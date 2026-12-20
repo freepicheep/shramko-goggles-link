@@ -22,6 +22,7 @@ let package = Package(
             "GogglesLinkCore",
             .product(name: "GogglesBridge", package: "core"),
             .product(name: "GogglesPhone", package: "core"),
+            .product(name: "GogglesReceive", package: "core"),
             .product(name: "GogglesProtocol", package: "core"),
             .product(name: "GogglesUSB", package: "core"),
             .product(name: "GogglesDeploy", package: "core"),

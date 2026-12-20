@@ -47,17 +47,29 @@ public enum WritePolicy {
         "natartos_watchdog.stop", "natartos_watchdog.alive", "natartos_watchdog.sh",
     ]
 
-    /// Review 7m: other files of ours in /data/local/tmp (coexist marker, N3 bridge/scripts, inject pid).
+    /// Review 7m + 181-n3: other files of ours in /data/local/tmp (coexist marker, N3 bridge/scripts/receiver, inject pid).
     public static let gglTmpMore: Set<String> = [
         "natartos_tg_paused", "eyepiece_bridge", "natartos_inject.pid",
-        "usb_adb.sh", "stock_usb.sh", "stop_root.sh", "stop_revert.sh",
+        "usb_adb.sh", "stock_usb.sh", "stop_root.sh", "stop_revert.sh", "shramko-n3",
     ]
 
     public static let gglTmpSuffixes: [String] = [".tmp", ".b64"]
     public static let gglTmpPrefixes: [String] = [".ggl_probe_"]
 
-    public static let deniedDirs: [String] = ["/system", "/dev/block"]
+    public static let deniedDirs: [String] = ["/system", "/dev/block", "/data/local/tmp/shramko-n3"]
     public static let deniedWords: [String] = ["bootloader", "radio", "reboot"]
+
+    // 1.8.1 multi-model (N3 / Goggles 2) strict write policy (review 39, lead 18.12).
+    public static let modelWritesRoots: [String] = ["/vendor", "/data"]
+    public static let modelWritesDeniedDirs: [String] = [
+        "/system", "/dev/block", "/vendor/firmware", "/vendor/etc/init", "/data/adb", gglTmp,
+    ]
+    public static let modelWritesDeniedWords: [String] = deniedWords + ["modem"]
+    public static let modelWritesAllowedDirs: [String] = [
+        "/vendor/tinkerglass", "/vendor/shramko-analog", "/data/tinkerglass", "/data/shramko-analog",
+    ]
+    public static let modelTmpAllowedDirs: [String] = [gglTmp + "/odji"]
+    public static let modelBootHookFiles: [String: Set<String>] = ["e3t_zv300": [], "e3t_zv900": []]
 
     static func under(_ path: String, _ root: String) -> Bool {
         path == root || path.hasPrefix(root + "/")
@@ -112,13 +124,44 @@ public enum WritePolicy {
         return !declaresWhole || gglTmpWholeOK.contains(PinnedWholeTmp(version: version, zipSHA256: zipSHA256))
     }
 
+    /// 1.8.1 deny list for non-Goggles-3 models (N3 / Goggles 2): wins over any signed channel record.
+    public static func neverWrittenForModel(_ raw: String) -> Bool {
+        let low = bare(raw).path.lowercased()
+        guard low.wholeMatch(of: /(\/[a-z0-9._-]+)+/) != nil else { return true }
+        let parts = low.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        if parts.contains(where: { $0 == "." || $0 == ".." }) { return true }
+        if !modelWritesRoots.contains(where: { low.hasPrefix($0 + "/") }) { return true }
+        let tmpOK = modelTmpAllowedDirs.contains(where: { under(low, $0) })
+        if modelWritesDeniedDirs.contains(where: { d in
+            (under(low, d) && !(d == gglTmp && tmpOK)) || under(d, low)
+        }) {
+            return true
+        }
+        if low.wholeMatch(of: /\/vendor\/lib[^\/]*(\/modules(\/.*)?)?/) != nil { return true }
+        return modelWritesDeniedWords.contains(where: { low.contains($0) })
+    }
+
+    /// 1.8.1 allowlist for N3 (`e3t_zv300`) and Goggles 2 (`e3t_zv900`).
+    public static func modelWriteAllowed(_ raw: String, model: String) -> Bool {
+        guard !neverWrittenForModel(raw) else { return false }
+        let (path, isFolder) = bare(raw)
+        if modelTmpAllowedDirs.contains(where: { under(path, $0) }) { return true }
+        if modelWritesAllowedDirs.contains(where: { under(path, $0) }) { return true }
+        if !isFolder, let hooks = modelBootHookFiles[model], hooks.contains(path) { return true }
+        return false
+    }
+
     /// False when a run's `result.wrote` names a path outside the entry's declared `writes` or the allowlist.
     /// A run that reports no `wrote` (nil) gives nothing to compare (true).
-    public static func wroteAsDeclared(writes: [String], wrote: [String]?) -> Bool {
+    public static func wroteAsDeclared(
+        writes: [String],
+        wrote: [String]?,
+        allowed: (String) -> Bool = writeAllowed
+    ) -> Bool {
         guard let wrote else { return true }
         let declared = writes.map { bare($0).path }
         return wrote.allSatisfy { path in
-            writeAllowed(path) && declared.contains { under(bare(path).path, $0) }
+            allowed(path) && declared.contains { under(bare(path).path, $0) }
         }
     }
 

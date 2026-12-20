@@ -30,8 +30,78 @@ public protocol N3ReadOnlyShell: Sendable {
 public enum N3Diagnostics {
     public static let g3Product = "e3t_zv902"
     public static let n3Code = "zv300"
+    public static let n3Product = "e3t_zv300"
     public static let diagnosticPort: UInt16 = 4444
     public static let hosts = ["192.168.60.2", "192.168.60.1", "192.168.42.1", "192.168.137.1"]
+
+    // MARK: - 1.8.1 N3 Firmware Gate (bug B-063) & One-Button N3 Analog Preflight
+
+    /// Only firmwares with a confirmed-picture report: every other firmware (and empty/unknown) is refused BEFORE USB.
+    public static let allowedPictureFirmwares: [String] = ["01.00.0400", "01.00.0900"]
+    public static let analogOneButtonFirmware = "01.00.0900"
+    public static let analogOneButtonIncremental = "29024"
+    public static let downgradeFromBuild = 1000
+    public static let firmwareGateDoc = "docs/n3-firmware.md"
+
+    public static let downgradeText = """
+    On 01.00.1000 and newer DJI closed the way in. A one-time downgrade to 01.00.0900 in \
+    DJI Assistant 2 is your own step: this program never changes the goggles' firmware \
+    and does not start that downgrade. Nothing was changed on the goggles.
+    """
+
+    /// Normalizes `01.00.09.00` or `01.00.0900` to `01.00.0900`, or nil when not a DJI 01.00.xxxx version.
+    public static func canonicalFirmware(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let digits = raw.filter(\.isNumber)
+        guard digits.count == 8, digits.hasPrefix("0100") else { return nil }
+        let tail = String(digits.dropFirst(4))
+        return "01.00.\(tail)"
+    }
+
+    public static func buildNumber(_ raw: String?) -> Int? {
+        guard let canon = canonicalFirmware(raw) else { return nil }
+        return Int(canon.suffix(4))
+    }
+
+    public static func needsDowngrade(_ raw: String?) -> Bool {
+        guard let n = buildNumber(raw) else { return false }
+        return n >= downgradeFromBuild
+    }
+
+    public static func isPictureFirmwareAllowed(_ raw: String?) -> Bool {
+        guard let canon = canonicalFirmware(raw) else { return false }
+        return allowedPictureFirmwares.contains(canon)
+    }
+
+    /// Returns nil when experimental N3 picture may touch USB on `firmware`; otherwise a refusal string (bug B-063).
+    public static func pictureGateRefusal(firmware: String?) -> String? {
+        let allowed = allowedPictureFirmwares.joined(separator: ", ")
+        guard let fw = firmware?.trimmingCharacters(in: .whitespacesAndNewlines), !fw.isEmpty else {
+            return "The experimental N3 picture needs your firmware number first, so it is not tried on " +
+                "a firmware where it crashed Windows for a user. Find it in the goggles (Settings > About) " +
+                "or in DJI Assistant 2, then run again with that number (--n3-firmware=01.00.0900). " +
+                "It runs only on \(allowed). See \(firmwareGateDoc)"
+        }
+        if isPictureFirmwareAllowed(fw) { return nil }
+        let base = "The experimental N3 picture is refused on firmware \(fw): it blue-screened Windows for a " +
+            "user on 01.00.1100 (bug B-063) and nobody has confirmed it is safe on this firmware. " +
+            "It runs only on \(allowed), where a user got the picture. See \(firmwareGateDoc)"
+        return needsDowngrade(fw) ? "\(base) \(downgradeText)" : base
+    }
+
+    /// Returns nil ONLY for `01.00.0900` (the one firmware where `--experimental-n3-analog` may touch USB).
+    public static func analogOneButtonRefusal(firmware: String?) -> String? {
+        guard let fw = firmware?.trimmingCharacters(in: .whitespacesAndNewlines), !fw.isEmpty else {
+            return "The one-button N3 analog Try needs your firmware number first (--n3-firmware=01.00.0900). " +
+                "It runs only on \(analogOneButtonFirmware). See \(firmwareGateDoc)"
+        }
+        if canonicalFirmware(fw) == analogOneButtonFirmware { return nil }
+        if needsDowngrade(fw) {
+            return "N3 firmware \(fw) is refused for one-button analog Try. \(downgradeText)"
+        }
+        return "The one-button N3 analog Try runs only on firmware \(analogOneButtonFirmware) (got \(fw)). " +
+            "Nothing was changed on the goggles. See \(firmwareGateDoc)"
+    }
 
     public static let readOnlyVerbs: Set<String> = [
         "getprop", "getenforce", "mount", "df", "ls", "ps", "uname", "cat", "id", "sha256sum",

@@ -4,7 +4,7 @@ import Foundation
 
 public struct LinuxRequest: Equatable, Sendable {
     public enum Command: String, Sendable {
-        case run, bridge, phone, detect, uninstall, analog
+        case run, bridge, phone, receive, detect, uninstall, analog
         case n3Report = "n3-report"
         case report
         case updateCheck = "update-check"
@@ -44,6 +44,7 @@ public struct LinuxRequest: Equatable, Sendable {
     goggles-link run [options]        stream this PC's screen to DJI Goggles 3 (Ctrl+C stops)
     goggles-link bridge [options]     stream to DJI Goggles Integra / Goggles 2 (Virtual Flight)
     goggles-link phone [options]      stream a paired local-network phone into DJI Goggles 3
+    goggles-link receive [options]    receive/record DJI Goggles 3 screen on this PC (beta)
     goggles-link detect               identify connected goggles over USB (read-only)
     goggles-link uninstall            remove receiver files from DJI Goggles 3
     goggles-link analog <action>      Analog FPV on DJI Goggles 3 (alpha)
@@ -64,6 +65,10 @@ public struct LinuxRequest: Equatable, Sendable {
       --phone-code CODE                  shared pairing code for phone stream
       --phone-fps 10...100               expected phone frame rate (30)
       --accept-risk                      confirm alpha Analog FPV risk
+      --folder PATH                      recording folder for `receive`
+      --record                           record incoming H.264/MP4 stream during `receive`
+      --consent-service-mode             confirm Goggles 3 service-mode relay consent for `receive`
+      --n3-firmware VER                  check N3 firmware against 1.8.1 safety gate (B-063)
       --output-file PATH                 destination path for `report` ZIP
       --no-update-check                  disable update check
     """
@@ -82,6 +87,10 @@ public struct LinuxRequest: Equatable, Sendable {
     public var phoneFPS = 30
     public var analogAction: AnalogAction? = nil
     public var acceptRisk = false
+    public var receiveFolder: String? = nil
+    public var receiveRecord = false
+    public var consentServiceMode = false
+    public var n3Firmware: String? = nil
     public var outputFile: String? = nil
     public var noUpdateCheck = false
 
@@ -114,6 +123,18 @@ public struct LinuxRequest: Equatable, Sendable {
                 noUpdateCheck = true
             case "--accept-risk":
                 acceptRisk = true
+            case "--record":
+                receiveRecord = true
+            case "--consent-service-mode":
+                consentServiceMode = true
+            case "--folder":
+                let val = rest.popFirst() ?? ""
+                guard !val.isEmpty else { throw Problem("--folder requires a path") }
+                receiveFolder = val
+            case "--n3-firmware":
+                let val = rest.popFirst() ?? ""
+                guard !val.isEmpty else { throw Problem("--n3-firmware requires a version") }
+                n3Firmware = val
             case "--goggles2-consent":
                 goggles2Consent = true
             case "--capture":

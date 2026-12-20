@@ -8,6 +8,7 @@ import GogglesBridge
 import GogglesDeploy
 import GogglesPhone
 import GogglesProtocol
+import GogglesReceive
 import GogglesSession
 import GogglesStream
 import GogglesSupport
@@ -93,7 +94,37 @@ public enum LinuxProgram {
             case .n3Report:
                 say(N3Diagnostics.consentText)
                 say(N3Diagnostics.manualInstructions)
+                if let fw = request.n3Firmware {
+                    if let ref = N3Diagnostics.pictureGateRefusal(firmware: fw) {
+                        say("N3 picture gate: \(ref)")
+                    } else {
+                        say("N3 picture gate: firmware \(fw) is allowed.")
+                    }
+                    if let ref = N3Diagnostics.analogOneButtonRefusal(firmware: fw) {
+                        say("N3 analog one-button: \(ref)")
+                    } else {
+                        say("N3 analog one-button: firmware \(fw) is allowed.")
+                    }
+                }
                 return 0
+            case .receive:
+                guard request.consentServiceMode else {
+                    say(ReceiveConsent.summary)
+                    say("Problem: receive requires --consent-service-mode to confirm Goggles 3 service-mode relay consent.")
+                    return 2
+                }
+                let folder = request.receiveFolder.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? ReceiveRecorder.defaultFolder()
+                let source = UDPLiveSource(log: say)
+                let session = ReceiveSession(
+                    source: source,
+                    ffmpeg: places.environment["SHRAMKO_FFMPEG"],
+                    folder: folder,
+                    record: request.receiveRecord,
+                    log: say
+                )
+                session.start()
+                _ = session.waitUntilFinished(timeoutSeconds: 86_400)
+                return session.currentStatus().phase == .error ? 1 : 0
             case .detect:
                 let signal = StopSignal()
                 let opts = Session<Bus>.Options(environment: places.environment, home: FileManager.default.homeDirectoryForCurrentUser)

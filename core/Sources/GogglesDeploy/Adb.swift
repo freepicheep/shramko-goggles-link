@@ -137,6 +137,23 @@ public final class Adb: GogglesADB {
         tie.value = Tie(serial: serial, transport: transport)
     }
 
+    /// Starts `adb <tie> exec-out <command>` and returns the running process and its stdout handle.
+    public func startExecOut(_ command: String) throws -> (process: Process, stdout: FileHandle) {
+        guard let target = tie.value?.arguments else {
+            throw TransferError.failed("adb is not connected to the goggles")
+        }
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = program
+        process.arguments = target + ["exec-out", command]
+        process.environment = ProcessInfo.processInfo.environment.merging(["ADB_MDNS": "0"]) { $1 }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        return (process, output.fileHandleForReading)
+    }
+
     // MARK: - Commands
 
     public func run(_ command: String, timeout: Double) throws(Interrupted) -> String {

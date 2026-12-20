@@ -2,6 +2,7 @@
 // privacy-first ProblemReport export, and read-only N3Diagnostics — keeping GogglesSupport out of windows-app/ui.
 // Part of Shramko Goggles Link (AGPL-3.0-or-later).
 import Foundation
+import GogglesReceive
 import GogglesSupport
 import GogglesWindows
 import Observation
@@ -61,9 +62,19 @@ public final class SupportWindowModel {
     public private(set) var reportSHA256 = ""
     public private(set) var reportExportStatus = ""
 
-    // MARK: - Read-only N3 Diagnostics
+    // MARK: - Read-only N3 Diagnostics & 1.8.1 Firmware Gate
     public let n3ConsentText = N3Diagnostics.consentText
     public let n3ManualInstructions = N3Diagnostics.manualInstructions
+    public var n3FirmwareInput = ""
+    public var n3GateResult: String {
+        guard !n3FirmwareInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
+        let pic = N3Diagnostics.pictureGateRefusal(firmware: n3FirmwareInput) ?? "Allowed for experimental N3 picture."
+        let analog = N3Diagnostics.analogOneButtonRefusal(firmware: n3FirmwareInput) ?? "Allowed for one-button N3 analog Try."
+        return "Picture: \(pic)\nAnalog: \(analog)"
+    }
+
+    // MARK: - Goggles -> PC (1.8.1 beta)
+    public let receiveConsentSummary = ReceiveConsent.summary
 
     private let appVersion: String
     private let environment: [String: String]

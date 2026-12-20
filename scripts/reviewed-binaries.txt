@@ -15,6 +15,10 @@ a11b5a7809f9664c3cf80b446302283446452195a52cf5f4e8d32629b68df80d  mac-app/docs/t
 # the shared goggles-mods/dist/ rebuilt equal to v1.6.7 in the same run.
 b298f831cd203aa6daa395a63eaf4b6a45602c54f0b00b8322e5a6f2299550cc  goggles-mods/dist-n3/eyepiece_bridge
 
+# DJI Goggles N3 only receiver (used only by --experimental-n3-stream): nitinbngowda/OpenN3Display (GPL-3.0-or-later)
+# device/video0-rx/ at 38f6c0dcd09d975707f760bfec55e35827adbafa (v0.4.2), unmodified, copied to dist-n3-video0/src/.
+ae4ce5954c2e276a8f70bfc94bfac1fafdebd27c56ab4fa68e697ab7f94949eb  goggles-mods/dist-n3-video0/n3_video0_rx
+
 # Signature of the built-in analog channel (serial 2) and its test copy: 64-byte Ed25519 signature of the
 # identical channel JSON, verified by GogglesAnalog.ChannelStore against the pinned key (lead 38, 14.12.2026)
 88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  assets/analog_channel_builtin.json.sig

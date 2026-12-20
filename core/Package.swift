@@ -26,6 +26,7 @@ let package = Package(
         .library(name: "GogglesBridge", targets: ["GogglesBridge"]),
         .library(name: "GogglesPhone", targets: ["GogglesPhone"]),
         .library(name: "GogglesSupport", targets: ["GogglesSupport"]),
+        .library(name: "GogglesReceive", targets: ["GogglesReceive"]),
     ],
     dependencies: packages,
     targets: [
@@ -58,6 +59,8 @@ let package = Package(
         .target(name: "GogglesPhone", dependencies: ["GogglesProtocol", "GogglesStream"]),
         // Support tools: update checker, privacy-first problem report, community directory, read-only N3 report, 14-language i18n.
         .target(name: "GogglesSupport", dependencies: ["GogglesProtocol"] + hashing),
+        // Goggles -> PC live receiver (Goggles 3 beta): LiveView UDP/ADB relay, H.264 parser, recovery-point recorder, Screen Cast wire.
+        .target(name: "GogglesReceive", dependencies: ["GogglesProtocol", "GogglesDeploy"] + hashing),
         // The tests read Golden/ where it lies: as resources, the folders broke the build on Windows (Swift 6.4).
         // Simulated goggles for several test targets.
         .target(name: "TestSupport", dependencies: ["GogglesProtocol", "GogglesDeploy", "GogglesStream"],
@@ -80,6 +83,7 @@ let package = Package(
         .testTarget(name: "GogglesBridgeTests", dependencies: ["GogglesBridge", "GogglesProtocol", "GogglesUSB", "GogglesStream"]),
         .testTarget(name: "GogglesPhoneTests", dependencies: ["GogglesPhone", "GogglesProtocol", "GogglesStream"]),
         .testTarget(name: "GogglesSupportTests", dependencies: ["GogglesSupport", "GogglesProtocol"] + hashing),
+        .testTarget(name: "GogglesReceiveTests", dependencies: ["GogglesReceive", "GogglesProtocol", "GogglesDeploy", "TestSupport"] + hashing),
     ],
     swiftLanguageModes: [.v6]
 )

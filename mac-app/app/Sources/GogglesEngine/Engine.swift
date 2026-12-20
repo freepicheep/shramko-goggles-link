@@ -5,6 +5,7 @@ import GogglesDeploy
 import struct GogglesLinkCore.StreamSettings
 import GogglesPhone
 import GogglesProtocol
+import GogglesReceive
 import GogglesSession
 import GogglesStream
 import GogglesUSB
@@ -45,6 +46,9 @@ public enum Engine {
     }
 
     private static func run(_ arguments: [String], _ environment: [String: String], _ output: Output) -> Int32 {
+        if let parsed = try? Request(arguments), case .receive(let recv) = parsed.command {
+            return runReceive(recv, watchesParent: parsed.watchesParent, environment: environment)
+        }
         let signal = StopSignal(), session = Locked<Session<MacUSB>?>(nil), head = Locked<(any HeadFollower)?>(nil)
         ignoreSignals()
         let watch = [onSignal(SIGINT) { signal.request() },
@@ -102,7 +106,7 @@ public enum Engine {
         let one = session(try adb(environment, signal))
         current.value = one
         switch request.command {
-        case .detect, .bridge: break
+        case .detect, .bridge, .receive: break
         case .uninstall: try one.uninstall()
         case .run(let stream):
             stream.notes.forEach { output.log($0) }
@@ -220,6 +224,88 @@ public enum Engine {
                 }
             }
         }
+    }
+
+    /// Native Swift Goggles -> Mac live receiver (`gl-engine receive`):
+    /// writes 4-byte length-prefixed Annex-B H.264 units to stdout and JSON status lines to stderr.
+    private static func runReceive(_ recv: Request.Receive, watchesParent: Bool, environment: [String: String]) -> Int32 {
+        ignoreSignals()
+        Foundation.signal(SIGUSR1, SIG_IGN)
+        Foundation.signal(SIGUSR2, SIG_IGN)
+        let stderrLock = NSLock()
+        let emitStderr: @Sendable (String) -> Void = { line in
+            stderrLock.withLock {
+                try? FileHandle.standardError.write(contentsOf: Data((line + "\n").utf8))
+            }
+        }
+        let emitLog: @Sendable (String) -> Void = { text in
+            if let data = try? JSONSerialization.data(withJSONObject: ["v": 1, "event": "log", "level": "info", "text": text]),
+               let json = String(data: data, encoding: .utf8) {
+                emitStderr(json)
+            }
+        }
+        guard let lock = InstanceLock(environment) else {
+            var busy = ReceiveStatusSnapshot()
+            busy.phase = .error
+            busy.message = "busy"
+            busy.detail = "Another Goggles Link session is using the goggles."
+            emitStderr(busy.jsonLine())
+            return Exit.secondCopy
+        }
+        defer { withExtendedLifetime(lock) {} }
+
+        let folder = recv.folder.isEmpty ? ReceiveRecorder.defaultFolder() : URL(fileURLWithPath: recv.folder, isDirectory: true)
+        let ffmpeg: String? = recv.ffmpeg.nonEmpty ?? environment["SHRAMKO_FFMPEG"]?.nonEmpty
+        let relayURL: URL? = {
+            if !recv.relay.isEmpty { return URL(fileURLWithPath: recv.relay) }
+            if let env = environment["SHRAMKO_LVRELAY"]?.nonEmpty { return URL(fileURLWithPath: env) }
+            let upstream = receiverFolder(environment).deletingLastPathComponent().deletingLastPathComponent()
+            let bundled = upstream.appendingPathComponent("tools/goggles-recv/lvrelay/dist/ggl_lvrelay")
+            return FileManager.default.isReadableFile(atPath: bundled.path) ? bundled : nil
+        }()
+
+        let signal = StopSignal()
+        let source: any ReceiveSource
+        if let relayURL, let adbInstance = try? adb(environment, signal), (try? adbInstance.findGoggles()) == true {
+            emitLog("Using Goggles 3 ADB relay (ggl_lvrelay).")
+            source = ADBLiveSource(adb: adbInstance, relayBinary: relayURL, log: emitLog)
+        } else {
+            emitLog("Using OTG/RNDIS UDP LiveView source (192.168.60.2:9003).")
+            source = UDPLiveSource(log: emitLog)
+        }
+
+        let stdoutLock = NSLock()
+        let session = ReceiveSession(
+            source: source,
+            ffmpeg: ffmpeg,
+            folder: folder,
+            record: recv.record,
+            onUnit: { unit in
+                stdoutLock.withLock {
+                    try? FileHandle.standardOutput.write(contentsOf: ReceiveH264.frameUnit(unit))
+                }
+            },
+            onStatus: { status in emitStderr(status.jsonLine()) },
+            log: emitLog
+        )
+
+        let watchers = [
+            onSignal(SIGINT) { session.stop() },
+            onSignal(SIGTERM) { session.stop() },
+            onSignal(SIGHUP) { session.stop() },
+            onSignal(SIGUSR1) { session.setRecording(true) },
+            onSignal(SIGUSR2) { session.setRecording(false) },
+        ]
+        defer { withExtendedLifetime(watchers) {} }
+        if watchesParent {
+            watchParent(line: { _ in }) { session.stop() }
+        }
+
+        let awake = KeepAwake()
+        defer { awake.end() }
+        session.start()
+        _ = session.waitUntilFinished(timeoutSeconds: 86_400)
+        return session.currentStatus().phase == .error ? Exit.problem : Exit.ok
     }
 }
 

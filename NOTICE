@@ -39,6 +39,16 @@ software. Authorship and licenses are preserved. Pinned commits are in THIRD_PAR
   https://github.com/swissgenfpv/goggles-link-mac
   Role: the Mac app with a window, in mac-app/ (its own notices: mac-app/NOTICE).
 
+- OpenN3Display — Copyright (c) nitinbngowda and contributors — GNU GPL-3.0-or-later
+  https://github.com/nitinbngowda/OpenN3Display
+  Role: DJI Goggles N3 PC-screen path (experimental, --experimental-n3-stream only). The user-confirmed
+  project for streaming a PC screen to the N3 over the stock RNDIS USB link (TCP 5572, fw 01.00.0900).
+  orchestrator/n3_video0.py ports its streamer.py (Annex-B AU framing and FFmpeg settings) and follows
+  its device.py steps; goggles-mods/dist-n3-video0/n3_video0_rx is its prebuilt receiver, shipped
+  unmodified and rebuilt by us from source byte for byte (NDK r26b). GPL-3.0 corresponding source:
+  OpenN3Display at commit 38f6c0d (device/video0-rx/), copied next to the binary in
+  goggles-mods/dist-n3-video0/src/ with its build.sh.
+
 - dji-goggles3-pc-display — Copyright (c) suhocki — MIT License
   https://github.com/suhocki/dji-goggles3-pc-display
   Role: reference for the H.264 encoder settings (a macOS Eyepiece sender); no code bundled.

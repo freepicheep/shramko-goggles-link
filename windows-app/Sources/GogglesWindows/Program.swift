@@ -6,6 +6,7 @@ import GogglesBridge
 import GogglesDeploy
 import GogglesPhone
 import GogglesProtocol
+import GogglesReceive
 import GogglesSession
 import GogglesStream
 import GogglesSupport
@@ -34,7 +35,7 @@ public enum Program {
     }
 
     static func run<Bus: USBBus & Sendable>(_ arguments: [String], _ places: Places, on bus: Bus) -> Int32 {
-        let isRun = arguments.contains { ["run", "bridge", "phone", "uninstall", "restore-usb", "analog"].contains($0) }
+        let isRun = arguments.contains { ["run", "bridge", "phone", "receive", "uninstall", "restore-usb", "analog"].contains($0) }
         let reporter = Reporter(sendsEvents: arguments.contains(Request.events),
                                 journal: isRun ? Reporter.journal(places.environment) : nil)
         let code = run(arguments, places, bus, reporter)
@@ -78,6 +79,40 @@ public enum Program {
             case .n3Report:
                 reporter.say(N3Diagnostics.consentText)
                 reporter.say(N3Diagnostics.manualInstructions)
+                if let fw = request.n3Firmware {
+                    if let ref = N3Diagnostics.pictureGateRefusal(firmware: fw) {
+                        reporter.say("N3 picture gate: \(ref)")
+                    } else {
+                        reporter.say("N3 picture gate: firmware \(fw) is allowed.")
+                    }
+                    if let ref = N3Diagnostics.analogOneButtonRefusal(firmware: fw) {
+                        reporter.say("N3 analog one-button: \(ref)")
+                    } else {
+                        reporter.say("N3 analog one-button: firmware \(fw) is allowed.")
+                    }
+                }
+            case .receive:
+                guard request.consentServiceMode else {
+                    reporter.say(ReceiveConsent.summary)
+                    throw Request.Problem(text: "receive requires --consent-service-mode to confirm Goggles 3 service-mode relay consent.")
+                }
+                let folder = request.receiveFolder.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? ReceiveRecorder.defaultFolder()
+                let source = UDPLiveSource(log: reporter.log)
+                let session = ReceiveSession(
+                    source: source,
+                    ffmpeg: places.environment["SHRAMKO_FFMPEG"],
+                    folder: folder,
+                    record: request.receiveRecord,
+                    onStatus: { status in
+                        if request.sendsEvents {
+                            reporter.say(status.jsonLine())
+                        }
+                    },
+                    log: reporter.log
+                )
+                listen(to: request, stop: { session.stop() }, close: { session.stop() })
+                session.start()
+                _ = session.waitUntilFinished(timeoutSeconds: 86_400)
             case .analog:
                 try AnalogCommand.run(
                     action: request.analogAction ?? .status,

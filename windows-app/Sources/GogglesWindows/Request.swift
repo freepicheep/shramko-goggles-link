@@ -9,7 +9,7 @@ public struct ScreenID: Hashable, Codable, Sendable {
 /// What the user typed.
 public struct Request: Equatable, Sendable {
     public enum Command: String, Sendable {
-        case run, bridge, phone, uninstall, detect, screens, windows
+        case run, bridge, phone, receive, uninstall, detect, screens, windows
         case restoreUSB = "restore-usb"
         case analog
         case n3Report = "n3-report"
@@ -47,6 +47,7 @@ public struct Request: Equatable, Sendable {
         goggles-link run [options]       show this PC's screen in DJI Goggles 3; Ctrl+C stops
         goggles-link bridge [options]    stream to DJI Goggles Integra / Goggles 2 (Virtual Flight)
         goggles-link phone [options]     stream a paired local-network phone into DJI Goggles 3
+        goggles-link receive [options]   receive/record DJI Goggles 3 screen on this PC (beta)
         goggles-link detect              say which goggles are connected; changes nothing
         goggles-link uninstall           take the receiver off the goggles
         goggles-link screens             list this PC's screens and their numbers
@@ -75,6 +76,10 @@ public struct Request: Equatable, Sendable {
           --phone-code CODE      shared pairing code for phone stream
           --phone-fps 10...100   expected phone frame rate (30)
           --output-file PATH     destination ZIP file for `report`
+          --folder PATH          recording folder for `receive`
+          --record               record incoming H.264/MP4 stream during `receive`
+          --consent-service-mode confirm Goggles 3 service-mode relay consent for `receive`
+          --n3-firmware VER      check N3 firmware against 1.8.1 safety gate (B-063)
           --accept-risk          confirm alpha Analog FPV risk (required for install, try, update, boot-on)
           --no-update-check      disable update check
         """
@@ -95,6 +100,10 @@ public struct Request: Equatable, Sendable {
     public var phoneCode = ""
     public var phoneFPS = 30
     public var outputFile: String? = nil
+    public var receiveFolder: String? = nil
+    public var receiveRecord = false
+    public var consentServiceMode = false
+    public var n3Firmware: String? = nil
     public var noUpdateCheck = false
     public var sendsEvents = false
     public var analogAction: AnalogAction?
@@ -126,6 +135,10 @@ public struct Request: Equatable, Sendable {
             extra = (analogAction.map { [$0.rawValue] } ?? []) + (acceptRisk ? ["--accept-risk"] : [])
         case .report:
             if let f = outputFile, !f.isEmpty { extra = ["--output-file", f] }
+        case .receive:
+            if let f = receiveFolder, !f.isEmpty { extra += ["--folder", f] }
+            if receiveRecord { extra.append("--record") }
+            if consentServiceMode { extra.append("--consent-service-mode") }
         case .updateCheck:
             if noUpdateCheck { extra = ["--no-update-check"] }
         case .uninstall, .detect, .screens, .windows, .restoreUSB, .n3Report, .help:
@@ -172,6 +185,22 @@ public struct Request: Equatable, Sendable {
                     continue
                 }
                 throw Problem(text: "unknown option for report: \(name)")
+            }
+            if command == .n3Report {
+                if name == "--n3-firmware", let fw = rest.popFirst(), !fw.isEmpty {
+                    n3Firmware = fw
+                    continue
+                }
+                throw Problem(text: "unknown option for n3-report: \(name)")
+            }
+            if command == .receive {
+                if name == "--record" { receiveRecord = true; continue }
+                if name == "--consent-service-mode" { consentServiceMode = true; continue }
+                if name == "--folder", let path = rest.popFirst(), !path.isEmpty {
+                    receiveFolder = path
+                    continue
+                }
+                throw Problem(text: "unknown option for receive: \(name)")
             }
             guard [.run, .bridge, .phone].contains(command) else {
                 throw Problem(text: "\(command.rawValue) takes no options")

@@ -5,15 +5,24 @@ import GogglesView
 /// What the app asks for: the arguments of backend/gl_backend.py.
 struct Request: Equatable {
     enum Command: Equatable {
-        case run(Stream), bridge(Bridge), uninstall, detect
+        case run(Stream), bridge(Bridge), receive(Receive), uninstall, detect
         var name: String {
             switch self {
             case .run: "run"
             case .bridge: "bridge"
+            case .receive: "receive"
             case .uninstall: "uninstall"
             case .detect: "detect"
             }
         }
+    }
+
+    struct Receive: Equatable {
+        var folder: String = ""
+        var record: Bool = false
+        var consentServiceMode: Bool = false
+        var relay: String = ""
+        var ffmpeg: String = ""
     }
 
     struct Bridge: Equatable {
@@ -71,10 +80,36 @@ struct Request: Equatable {
         switch rest.popFirst() {
         case "run": command = .run(try Self.stream(rest))
         case "bridge": command = .bridge(try Self.bridge(rest))
+        case "receive": command = .receive(try Self.receive(rest))
         case "uninstall" where rest.isEmpty: command = .uninstall
         case "detect" where rest.isEmpty: command = .detect
-        default: throw Problem(text: "usage: gl-engine [--watch-parent] run|bridge|uninstall|detect")
+        default: throw Problem(text: "usage: gl-engine [--watch-parent] run|bridge|receive|uninstall|detect")
         }
+    }
+
+    private static func receive(_ arguments: ArraySlice<String>) throws(Problem) -> Receive {
+        var out = Receive()
+        var rest = arguments
+        while let flag = rest.popFirst() {
+            switch flag {
+            case "--record":
+                out.record = true
+            case "--consent-service-mode":
+                out.consentServiceMode = true
+            case "--folder":
+                guard let v = rest.popFirst(), !v.isEmpty else { throw Problem(text: "--folder needs a path") }
+                out.folder = v
+            case "--relay":
+                guard let v = rest.popFirst(), !v.isEmpty else { throw Problem(text: "--relay needs a path") }
+                out.relay = v
+            case "--ffmpeg":
+                guard let v = rest.popFirst(), !v.isEmpty else { throw Problem(text: "--ffmpeg needs a path") }
+                out.ffmpeg = v
+            default:
+                throw Problem(text: "unknown receive option: \(flag)")
+            }
+        }
+        return out
     }
 
     private static let largestBitrate = 60.0

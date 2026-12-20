@@ -42,6 +42,7 @@ struct ServiceMode<Bus: USBBus> {
     let clock: any SessionClock
     var timing = Timing()
     let emit: @Sendable (SessionEvent) -> Void
+    var onSilent: (@Sendable (Int) -> Void)? = nil
 
     private func say(_ line: String) { emit(.log(line)) }
 
@@ -101,8 +102,10 @@ struct ServiceMode<Bus: USBBus> {
             silentSince = since
             if now - since >= timing.hint, !hinted {
                 hinted = true
-                say("The goggles are on USB but have been silent for \(Int(now - since)) seconds. Most likely they are "
+                let quiet = Int(now - since)
+                say("The goggles are on USB but have been silent for \(quiet) seconds. Most likely they are "
                     + "switched off and only charging: switch them on. If they are on, switch them off and on again.")
+                onSilent?(quiet)
             }
             guard now - since < timing.giveUp else {
                 throw SessionProblem(.gogglesSilent, "The goggles are on USB but never answered. Switch them on (or off and on "

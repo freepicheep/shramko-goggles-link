@@ -36,6 +36,11 @@ final class AppModel {
     var sheet: WindowSheet?
     /// Native Swift Analog FPV panel controller.
     let analog: AnalogModel
+    /// Native Swift Goggles -> Mac live receiver (1.8.1 beta).
+    let receiver = ReceiveModel()
+    /// Consent card shown once per app session before starting Goggles -> Mac.
+    private var receiveConsent = ReceiveConsent()
+    var needsReceiveConsent: Bool { !receiveConsent.isGiven }
 
     private let defaults: UserDefaults
     private let locator: ToolLocator
@@ -83,8 +88,14 @@ final class AppModel {
     /// the new helper when the old one's end arrives, and Stop would do nothing.
     private var isIdle: Bool { !snapshot.isRunning && backend == nil }
 
+    var isSending: Bool { !isIdle }
+
+    var canStartReceiving: Bool {
+        hasAcceptedTerms && toolchain.engine != nil && isIdle && !receiver.isRunning && !analog.isBusy
+    }
+
     var canStart: Bool {
-        hasAcceptedTerms && toolchain.isComplete && isIdle
+        hasAcceptedTerms && toolchain.isComplete && isIdle && !receiver.isRunning
             && analog.pcScreenGate == nil
             && (!settings.needsScreenRecording || screenRecordingAllowed)
             && (!settings.followsHead || canFollowHead)
@@ -165,6 +176,21 @@ final class AppModel {
     func startStream() {
         guard canStart else { return }
         launch(kind: .stream, arguments: settings.backendArguments(captureHelper: Self.captureHelper))
+    }
+
+    func confirmReceiving() {
+        receiveConsent.give()
+        startReceiving()
+    }
+
+    func startReceiving() {
+        guard canStartReceiving,
+              let args = receiveConsent.arguments(folder: ReceiveModel.folder),
+              let command = toolchain.receiveCommand(
+                  arguments: args,
+                  baseEnvironment: ProcessInfo.processInfo.environment
+              ) else { return }
+        receiver.start(command: command)
     }
 
     func uninstallReceiver() {

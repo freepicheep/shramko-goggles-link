@@ -476,6 +476,16 @@ private struct N3Section: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(model.support.n3ConsentText).font(.caption).wrapping()
                     Text(model.support.n3ManualInstructions).font(.caption).fontDesign(.monospaced).wrapping()
+                    TextField("Check N3 firmware (e.g. 01.00.0900)", text: Binding(
+                        get: { model.support.n3FirmwareInput },
+                        set: { model.support.n3FirmwareInput = $0 }
+                    ))
+                    if !model.support.n3GateResult.isEmpty {
+                        Text(model.support.n3GateResult).font(.caption).wrapping()
+                    }
+                    Divider()
+                    Text("Goggles -> PC (beta, DJI Goggles 3)").font(.caption).emphasized()
+                    Text(model.support.receiveConsentSummary).font(.caption).foregroundColor(Look.quiet).wrapping()
                 }
                 .card()
             }

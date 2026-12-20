@@ -20,6 +20,7 @@ let package = Package(
                 .product(name: "GogglesAnalog", package: "core"),
                 .product(name: "GogglesBridge", package: "core"),
                 .product(name: "GogglesPhone", package: "core"),
+                .product(name: "GogglesReceive", package: "core"),
                 .product(name: "GogglesSupport", package: "core"),
             ]
         ),

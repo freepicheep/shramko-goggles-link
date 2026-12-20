@@ -208,5 +208,64 @@ struct GogglesSupportTests {
         let uk = i18n.switching(to: "uk")
         #expect(uk.languageCode == "uk")
         #expect(!uk.string("shell.start").isEmpty)
+
+        // 1.8.1 parity rule (9f9c7db0): EVERY one of the 14 window languages MUST carry EVERY key present in en.json.
+        let i18nDir = root.appendingPathComponent("assets/i18n")
+        func flatKeys(at url: URL) throws -> Set<String> {
+            let data = try Data(contentsOf: url)
+            let obj = try JSONSerialization.jsonObject(with: data)
+            var out: Set<String> = []
+            func walk(_ node: Any, prefix: String) {
+                if let dict = node as? [String: Any] {
+                    for (k, v) in dict {
+                        let next = prefix.isEmpty ? k : "\(prefix).\(k)"
+                        if v is [String: Any] { walk(v, prefix: next) } else { out.insert(next) }
+                    }
+                }
+            }
+            walk(obj, prefix: "")
+            return out
+        }
+        let enKeys = try flatKeys(at: i18nDir.appendingPathComponent("en.json"))
+        #expect(enKeys.count > 100)
+        for lang in i18n.availableLanguages where lang.code != "en" {
+            let langKeys = try flatKeys(at: i18nDir.appendingPathComponent("\(lang.code).json"))
+            let missing = enKeys.subtracting(langKeys).sorted()
+            #expect(missing.isEmpty, "Language \(lang.code) missing keys: \(missing)")
+        }
+    }
+
+    @Test("1.8.1 N3 firmware gate (B-063) & one-button preflight refuse unsafe firmwares before USB")
+    func n3FirmwareGateAndOneButton() {
+        #expect(N3Diagnostics.pictureGateRefusal(firmware: nil) != nil)
+        #expect(N3Diagnostics.pictureGateRefusal(firmware: "") != nil)
+        #expect(N3Diagnostics.pictureGateRefusal(firmware: "01.00.0900") == nil)
+        #expect(N3Diagnostics.pictureGateRefusal(firmware: "01.00.09.00") == nil)
+        #expect(N3Diagnostics.pictureGateRefusal(firmware: "01.00.0400") == nil)
+        let bsod = N3Diagnostics.pictureGateRefusal(firmware: "01.00.1100")
+        #expect(bsod != nil && bsod!.contains("B-063") && bsod!.contains("DJI Assistant 2"))
+
+        #expect(N3Diagnostics.analogOneButtonRefusal(firmware: "01.00.0900") == nil)
+        #expect(N3Diagnostics.analogOneButtonRefusal(firmware: "01.00.0400") != nil)
+        #expect(N3Diagnostics.analogOneButtonRefusal(firmware: "01.00.1300")?.contains("DJI Assistant 2") == true)
+    }
+
+    @Test("1.8.1 ReportSanitizer masks adb -s, space-padded adb serials, serialno keys, and hex serials without harming hashes or timestamps")
+    func reportSanitizerSerialHardening() {
+        let s = ReportSanitizer(username: "alice", hostname: "box1", salt: Array(1...16))
+        let input = """
+        12:34:56 device connected
+        1A2B3C4D5E6F          device usb:1-1
+        [ro.boot.serialno]: [9Z8Y7X6W5V4U]
+        running ['adb.exe', '-s', '0123456789abcdef', 'shell']
+        found 0123456789abcdef on usb
+        sha256 43813989730d8341e33
+        """
+        let clean = s.sanitize(input)
+        #expect(clean.contains("12:34:56"))
+        #expect(!clean.contains("1A2B3C4D5E6F"))
+        #expect(!clean.contains("9Z8Y7X6W5V4U"))
+        #expect(!clean.contains("0123456789abcdef"))
+        #expect(clean.contains("43813989730d8341e33"))
     }
 }
