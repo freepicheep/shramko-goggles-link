@@ -39,6 +39,8 @@ struct FreshQueue<Picture: Sendable>: Sendable {
     /// How often a key picture was asked for; the caller passes each request on to the encoder.
     private(set) var keyRequests = 0
 
+    var isEmpty: Bool { entries.isEmpty }
+
     init(fps: Int, keyframeSeconds: Double, now: Double) {
         period = 1 / Double(fps)
         picturesPerKey = max(1, Int((Double(fps) * max(keyframeSeconds, 1)).rounded()))

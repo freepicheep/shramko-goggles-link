@@ -230,7 +230,7 @@ public final class BridgeSession<Bus: USBBus & Sendable>: Sendable {
                 if failure.isFinal { break }
                 throw BridgeError.transportFailed(failure.text)
             }
-            _ = signal.wait(until: signal.now + 0.01, graceAfterStop: 0) { false }
+            _ = signal.wait(until: signal.now + 0.05, graceAfterStop: 0) { sink.hasPending }
         }
 
         let counts = frameStats.value

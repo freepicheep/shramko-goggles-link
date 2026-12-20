@@ -63,6 +63,10 @@ public final class PictureSink: Sendable {
         arrivals.with { $0.failure }
     }
 
+    public var hasPending: Bool {
+        arrivals.with { !$0.queue.isEmpty || $0.failure != nil }
+    }
+
     public func deliver(_ picture: [UInt8], isKey: Bool) {
         let now = signal.now
         arrivals.with {
