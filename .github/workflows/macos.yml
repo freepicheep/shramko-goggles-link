@@ -1,26 +1,23 @@
-# macOS package, beta (train M, lane m-a; owner's decision of 2026-12-04). Builds
-# ShramkoGogglesLink-macOS-<version>-<arch>.zip on GitHub-hosted macOS runners, then runs the BUILT file
-# (unzipped from the zip itself): codesign --verify --strict of every framework and library (issue #153;
-# the folder is re-signed ad hoc inside-out before the zip, packaging/macos/codesign_tree.py) with a negative
-# control on a copy whose framework seal is removed, --version and --selfcheck (no goggles on a runner: exit 3 expected), the
-# sender self-test with the bundled ffmpeg, the mac unit tests; prints size and SHA-256; uploads the zip.
-# Rules: actions pinned by commit SHA, contents: read, no secrets, no pull_request_target, every download
-# pinned by SHA-256 in packaging/macos/deps.lock (libusb comes from the runner's Homebrew: version and
-# SHA-256 printed, not pinned yet). No release, no tag, no upload anywhere but the run's artifacts.
-# Job `app` (lead 37): the Mac app of swissgenfpv (mac-app/) with the core of this repository, as
-# ShramkoGogglesLink-macOS-app-<version>-<arch>.zip; its Swift tests and the helper's tests, then the checks of
-# mac-app/scripts/check_app.sh on the app unpacked from that zip, with a negative control of the signature.
-# Job `swift` (train 1.8.0): `swift build` and `swift test` of every Swift package under mac-app/ on each pull request
-# that touches mac-app/ or this file (pull_request, never pull_request_target: a fork's run gets a read-only token
-# and no secrets; this workflow uses none). The two jobs that build packages do not run on pull requests.
+# macOS Swift build, tests, localization check, and signed .app bundle verification.
+# Job `swift`: builds & tests core/ and every Swift package under mac-app/ + German localization check on PRs.
+# Job `app`: builds & verifies ShramkoGogglesLink-macOS-app-<version>-<arch>.zip (Swift gl-engine) on dispatch/push.
 name: macos
 
 on:
   push:
-    branches: [m-a-build-ci]
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'mac-app/**'
+      - 'assets/**'
+      - 'VERSION'
+      - '.github/workflows/macos.yml'
   pull_request:
     paths:
+      - 'core/**'
       - 'mac-app/**'
+      - 'assets/**'
+      - 'VERSION'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
 
@@ -28,135 +25,6 @@ permissions:
   contents: read
 
 jobs:
-  package:
-    if: github.event_name != 'pull_request'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
-    env:
-      PYTHONIOENCODING: utf-8
-      ARCH: ${{ matrix.arch }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Runner
-        run: |
-          sw_vers; uname -m; python -c "import platform; print(platform.machine(), platform.python_version())"
-          test "$(uname -m)" = "$ARCH" || { echo "runner arch $(uname -m) is not $ARCH"; exit 1; }
-      - name: Build tools
-        run: python -m pip install --disable-pip-version-check pyinstaller==6.22.3 pyusb==1.2.1 pytest==8.3.5
-      - name: Pinned downloads (ffmpeg, adb)
-        timeout-minutes: 10
-        run: python -X utf8 packaging/macos/fetch_deps.py --arch "$ARCH" --out build/macos-deps
-      - name: libusb (runner Homebrew, recorded)
-        timeout-minutes: 10
-        run: |
-          brew list libusb >/dev/null 2>&1 || brew install libusb
-          src="$(brew --prefix libusb)/lib/libusb-1.0.0.dylib"
-          cp "$src" build/macos-deps/libusb-1.0.dylib
-          echo "libusb $(brew list --versions libusb) sha256 $(shasum -a 256 build/macos-deps/libusb-1.0.dylib | cut -d' ' -f1)"
-          otool -L build/macos-deps/libusb-1.0.dylib
-      - name: Build
-        timeout-minutes: 15
-        run: |
-          export SHRAMKO_MAC_DEPS="$PWD/build/macos-deps" SHRAMKO_COMMIT="${GITHUB_SHA::7}"
-          python -m PyInstaller --noconfirm --clean --distpath build/dist --workpath build/work \
-            packaging/macos/ShramkoGogglesLink-mac.spec
-          lipo -archs build/dist/ShramkoGogglesLink/shramko-goggles-link
-      - name: codesign of the PyInstaller output as built (the 1.4.0 zip had this; record only)
-        run: |
-          set +e
-          python -X utf8 packaging/macos/codesign_tree.py verify build/dist/ShramkoGogglesLink \
-            --main shramko-goggles-link --require Python.framework > raw-verify.log 2>&1
-          rc=$?; set -e
-          grep '^FAIL' raw-verify.log | head -4 || true; tail -1 raw-verify.log
-          echo "PyInstaller output before the re-sign: verify exit $rc (issue #153 expects 1: framework unsealed)"
-      - name: Ad-hoc re-sign of the finished folder, inside-out (issue 153)
-        run: |
-          python -X utf8 packaging/macos/codesign_tree.py sign build/dist/ShramkoGogglesLink --main shramko-goggles-link
-          python -X utf8 packaging/macos/codesign_tree.py verify build/dist/ShramkoGogglesLink \
-            --main shramko-goggles-link --require Python.framework > signed-verify.log 2>&1 \
-            || { cat signed-verify.log; exit 1; }
-          tail -2 signed-verify.log
-      - name: Zip
-        run: |
-          VER="$(python -c 'import sys; sys.path.insert(0, "packaging/macos"); import pkgmeta; print(pkgmeta.core_version())')"
-          ZIP="$(python -c "import sys; sys.path.insert(0, 'packaging/macos'); import pkgmeta; print(pkgmeta.package_name('$VER', '$ARCH'))")"
-          mkdir -p build/out
-          ditto -c -k --keepParent build/dist/ShramkoGogglesLink "build/out/$ZIP"
-          echo "VER=$VER" >> "$GITHUB_ENV"; echo "ZIP=$ZIP" >> "$GITHUB_ENV"
-      - name: codesign --verify --strict of every framework and library (from the zip)
-        run: |
-          rm -rf build/unzipped && mkdir -p build/unzipped
-          ditto -x -k "build/out/$ZIP" build/unzipped
-          python -X utf8 packaging/macos/codesign_tree.py verify build/unzipped/ShramkoGogglesLink \
-            --main shramko-goggles-link --require Python.framework > verify.log 2>&1 \
-            || { cat verify.log; exit 1; }
-          tail -2 verify.log
-          find build/unzipped -path '*.framework/Versions/*/_CodeSignature/CodeResources'
-      - name: Negative control - the verify fails on an unsealed framework (the 1.4.0 zip's state)
-        run: |
-          rm -rf build/neg && ditto build/unzipped build/neg
-          n="$(find build/neg -path '*.framework/*' -type d -name _CodeSignature | wc -l | tr -d ' ')"
-          test "$n" -gt 0 || { echo "NEG BAD: no framework seal in the package to remove"; exit 1; }
-          find build/neg -path '*.framework/*' -type d -name _CodeSignature -prune -exec rm -rf {} +
-          set +e
-          python -X utf8 packaging/macos/codesign_tree.py verify build/neg/ShramkoGogglesLink \
-            --main shramko-goggles-link --require Python.framework > neg.log 2>&1
-          rc=$?; set -e
-          grep '^FAIL' neg.log | head -4 || true; tail -1 neg.log
-          test "$rc" = 1 || { echo "NEG BAD: verify exit $rc on a package without the framework seal"; exit 1; }
-          grep -q '^FAIL .*Python\.framework' neg.log || { echo "NEG BAD: Python.framework not named"; exit 1; }
-          echo "NEG OK: $n framework seal(s) removed; the verify failed (exit $rc) and named Python.framework"
-          rm -rf build/neg
-      - name: Self-check of the built package (from the zip)
-        run: |
-          P=build/unzipped/ShramkoGogglesLink/shramko-goggles-link
-          test "$(lipo -archs "$P")" = "$ARCH" || { echo "built for $(lipo -archs "$P"), not $ARCH"; exit 1; }
-          line="$("$P" --version)"; echo "$line"
-          case "$line" in "Shramko Goggles Link macOS $VER (core $VER, ${GITHUB_SHA::7})") ;; *) echo "bad --version line"; exit 1;; esac
-          set +e; "$P" --selfcheck; rc=$?; set -e
-          echo "selfcheck exit $rc (3 = all OK, no goggles on this runner)"
-          test "$rc" = 3
-          test -s build/unzipped/ShramkoGogglesLink/_internal/gui/ui/community/snapshot.json    # the people note
-      - name: Sender self-test with the bundled ffmpeg
-        timeout-minutes: 10
-        run: |
-          export SHRAMKO_FFMPEG="$PWD/build/unzipped/ShramkoGogglesLink/_internal/ffmpeg"
-          python -X utf8 eyepiece-pc/selftest.py --encoder libx264
-          if python -X utf8 eyepiece-pc/selftest.py --encoder h264_videotoolbox > vt.log 2>&1; then
-            tail -5 vt.log; echo "videotoolbox: passed on this runner"
-          else
-            tail -5 vt.log; echo "videotoolbox: not available on this runner (not checked by CI)"
-          fi
-      - name: Mac unit tests
-        run: python -X utf8 -m pytest -q tests/test_mac_package.py tests/test_mac_people_note.py tests/test_mac_codesign.py tests/test_mac_debug_usb.py tests/test_mac_debug_usb_adv.py
-      - name: Size and SHA-256
-        run: |
-          size="$(stat -f %z "build/out/$ZIP")"; sha="$(shasum -a 256 "build/out/$ZIP" | cut -d' ' -f1)"
-          echo "$ZIP $size bytes sha256 $sha"
-          echo "| $ZIP | $size bytes | \`$sha\` | ${GITHUB_SHA::7} |" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: ${{ env.ZIP }}
-          path: build/out/${{ env.ZIP }}
-          retention-days: 30
-          if-no-files-found: error
-
   app:
     if: github.event_name != 'pull_request'
     strategy:
@@ -186,33 +54,22 @@ jobs:
         run: |
           sw_vers; xcodebuild -version; swift --version
           test "$(uname -m)" = "$ARCH" || { echo "runner arch $(uname -m) is not $ARCH"; exit 1; }
-          VER="$(python -c 'import sys; sys.path.insert(0, "packaging/macos"); import pkgmeta; print(pkgmeta.core_version())')"
+          VER="$(tr -d ' \t\r\n' < VERSION)"
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "ZIP=ShramkoGogglesLink-macOS-app-$VER-$ARCH.zip" >> "$GITHUB_ENV"
-      - name: Helper tests and the contract with our core
-        run: |
-          python -m pip install --quiet --disable-pip-version-check pyusb==1.2.1 pytest==8.3.5
-          python -X utf8 -m pytest -q tests/test_mac_app_contract.py tests/test_mac_launcher_wait.py tests/test_mac_goggles_lost.py
       - name: Swift tests
         timeout-minutes: 15
         run: |
           cd mac-app/app
           export GL_SNAPSHOT_DIR="$GITHUB_WORKSPACE/build/mac-shots" GL_DEV_ROOT="$PWD/Resources"
           mkdir -p "$GL_SNAPSHOT_DIR"
-          swift test > swift-test.log 2>&1 || { tail -80 swift-test.log; exit 1; }
+          swift test --no-parallel > swift-test.log 2>&1 || { grep -E "✘|Issue|Expectation|error:" swift-test.log | tail -80; tail -40 swift-test.log; exit 1; }
           tail -3 swift-test.log
-      - name: Pinned downloads (ffmpeg, adb)
+      - name: Pinned downloads (adb)
         timeout-minutes: 10
         run: python -X utf8 packaging/macos/fetch_deps.py --arch "$ARCH" --out build/macos-deps
-      - name: libusb (runner Homebrew, recorded)
-        timeout-minutes: 10
-        run: |
-          brew list libusb >/dev/null 2>&1 || brew install libusb
-          cp "$(brew --prefix libusb)/lib/libusb-1.0.0.dylib" build/macos-deps/libusb-1.0.dylib
-          cp "$(brew --prefix libusb)/COPYING" build/macos-deps/libusb-COPYING.txt
-          echo "libusb $(brew list --versions libusb) sha256 $(shasum -a 256 build/macos-deps/libusb-1.0.dylib | cut -d' ' -f1)"
-      - name: Build
-        timeout-minutes: 20
+      - name: Build (Swift gl-engine)
+        timeout-minutes: 15
         run: |
           export SHRAMKO_MAC_DEPS="$PWD/build/macos-deps" SHRAMKO_COMMIT="${GITHUB_SHA::7}"
           mac-app/scripts/build_app.sh --no-tests
@@ -221,13 +78,14 @@ jobs:
           mkdir -p build/out build/unzipped
           ditto -c -k --keepParent "mac-app/dist/Shramko Goggles Link.app" "build/out/$ZIP"
           ditto -x -k "build/out/$ZIP" build/unzipped
+          test -x "build/unzipped/Shramko Goggles Link.app/Contents/MacOS/gl-engine"
       - name: Check the app from the zip
         timeout-minutes: 10
         run: mac-app/scripts/check_app.sh "build/unzipped/Shramko Goggles Link.app" "$VER" "$ARCH"
       - name: Negative control - the check fails on an app changed after it was signed
         run: |
           ditto build/unzipped build/neg
-          echo '# changed' >> "build/neg/Shramko Goggles Link.app/Contents/Resources/backend/gl_backend.py"
+          echo ' ' >> "build/neg/Shramko Goggles Link.app/Contents/Resources/community.json"
           if mac-app/scripts/check_app.sh "build/neg/Shramko Goggles Link.app" "$VER" "$ARCH" > neg.log 2>&1; then
             echo "NEG BAD: the check passed on a changed app"; exit 1
           fi
@@ -261,12 +119,6 @@ jobs:
           path: build/mac-shots
           retention-days: 14
           if-no-files-found: error
-      - name: Screen capture on this runner (record only)
-        run: |
-          set +e
-          perl -e 'alarm 30; exec @ARGV' "build/unzipped/Shramko Goggles Link.app/Contents/MacOS/gl-capture" stream \
-            --display 0 --fps 50 --mbit 20 --keyframe-seconds 1 --frames 6 --discard > capture.log 2>&1
-          echo "gl-capture exit $? (0 = six pictures grabbed and encoded, 142 = none within 30 s): $(tail -1 capture.log)"
       - name: Size and SHA-256
         run: |
           size="$(stat -f %z "build/out/$ZIP")"; sha="$(shasum -a 256 "build/out/$ZIP" | cut -d' ' -f1)"
@@ -293,19 +145,24 @@ jobs:
           persist-credentials: false
       - name: Toolchain
         run: sw_vers; xcodebuild -version; swift --version
-      - name: swift build and swift test of every package under mac-app/
+      - name: Localization parity (English <-> German)
+        run: mac-app/scripts/check_localization.sh
+      - name: swift build and swift test of core/ and every package under mac-app/
         timeout-minutes: 25
         run: |
           export GL_SNAPSHOT_DIR="$RUNNER_TEMP/mac-shots"; mkdir -p "$GL_SNAPSHOT_DIR"
           packages="$(find mac-app -name Package.swift -not -path '*/.build/*' | sort)"
           test -n "$packages" || { echo "no Package.swift under mac-app/"; exit 1; }
+          packages="core/Package.swift $packages"
           if [ -f mac-app/player-recorder/scripts/make_fixtures.py ]; then
             python3 mac-app/player-recorder/scripts/make_fixtures.py    # the three derived H.264 vectors, SHA-256 checked
           fi
+          failed=""     # one test after the other: some measure time, and the runner is small
           for manifest in $packages; do
             dir="$(dirname "$manifest")"; log="$RUNNER_TEMP/swift-$(echo "$dir" | tr / -).log"
             echo "== $dir"
-            ( cd "$dir" && export GL_DEV_ROOT="$PWD/Resources" && swift build && swift test ) > "$log" 2>&1 \
-              || { tail -80 "$log"; echo "FAILED: $dir"; exit 1; }
+            ( cd "$dir" && export GL_DEV_ROOT="$PWD/Resources" && swift build && swift test --no-parallel ) > "$log" 2>&1 \
+              || { tail -80 "$log"; echo "-- what failed:"; grep -E -A3 "✘|error:" "$log" | head -60; echo "FAILED: $dir"; failed="$failed $dir"; }
             tail -3 "$log"
           done
+          test -z "$failed" || { echo "FAILED:$failed"; exit 1; }

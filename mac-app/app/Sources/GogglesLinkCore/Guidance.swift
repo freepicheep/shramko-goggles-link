@@ -32,8 +32,9 @@ public enum Guidance {
         case .waitingUSB:
             return String(localized: """
                 Plug in the cable first, then switch the goggles on. If they were already on: \
-                switch them off and back on with the cable plugged in. Use the original USB-C cable \
-                directly on the Mac (no hub, no charge-only cable).
+                switch them off and back on with the cable plugged in. If the Mac loses them as soon as \
+                they are on, use a USB-A to USB-C data cable with an adapter: through USB-C on both ends \
+                the goggles can take the Mac for a phone.
                 """)
         case .usbBusy:
             return String(localized: """
@@ -136,6 +137,14 @@ public enum Guidance {
                         advice: String(localized: """
                             Quit DJI Assistant 2, or restart the Mac, and start again.
                             """))
+        case "assistant_open":
+            return Help(title: String(localized: "DJI Assistant 2 is open"),
+                        advice: String(localized: """
+                            If it is updating firmware, let that finish first. Then quit it and start again.
+                            """))
+        case "no_driver":
+            return Help(title: String(localized: "The USB driver is missing"),
+                        advice: String(localized: "The log says what to do."))
         case "goggles_silent":
             return Help(title: String(localized: "The goggles do not answer"),
                         advice: String(localized: """
@@ -151,6 +160,12 @@ public enum Guidance {
         case "window_closed":
             return Help(title: String(localized: "The window you chose was closed"),
                         advice: String(localized: "Choose another window, or the whole screen, and start again."))
+        case "film_refused":
+            return Help(title: String(localized: "This film cannot be shown all around"),
+                        advice: String(localized: """
+                            Choose an equirectangular 360° or 180° film (mp4, mov, m4v). Films straight from a 360° camera \
+                            must be exported by the camera's own program first.
+                            """))
         case "bad_options":
             return Help(title: String(localized: "Settings not accepted"),
                         advice: String(localized: """
@@ -172,24 +187,17 @@ public enum Guidance {
 
     public static func name(of tool: Toolchain.Tool) -> String {
         switch tool {
-        case .python: return "Python 3"
-        case .backend: return String(localized: "Helper program (gl_backend)")
+        case .engine: return String(localized: "Helper program (gl-engine)")
         case .upstream: return String(localized: "Shramko Goggles Link core")
-        case .pyusb: return "pyusb"
         case .adb: return "adb (Android Platform-Tools)"
-        case .ffmpeg: return "ffmpeg"
-        case .libusb: return "libusb"
         }
     }
 
     /// The Homebrew command that installs a missing tool; nil for parts that ship inside the app.
     public static func installCommand(for tool: Toolchain.Tool) -> String? {
         switch tool {
-        case .python: return "brew install python"
         case .adb: return "brew install --cask android-platform-tools"
-        case .ffmpeg: return "brew install ffmpeg"
-        case .libusb: return "brew install libusb"
-        case .backend, .upstream, .pyusb: return nil
+        case .engine, .upstream: return nil
         }
     }
 }

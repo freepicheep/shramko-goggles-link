@@ -10,7 +10,7 @@
 #   - notarization credentials stored in the keychain under a profile name:
 #       xcrun notarytool store-credentials "goggles-link" --apple-id YOU --team-id TEAMID
 #     (asks for an app-specific password; nothing of it is kept in this repository)
-#   - libusb and adb in Homebrew, so the build can copy them into the app
+#   - adb in Homebrew, so the build can copy it into the app (with --python-engine libusb too)
 #
 # Part of Goggles Link for Mac (AGPL-3.0-or-later), built on Shramko Goggles Link.
 set -euo pipefail
@@ -36,7 +36,9 @@ say "Build"
 GL_SIGN_IDENTITY="$GL_SIGN_IDENTITY" "$ROOT/scripts/build_app.sh" "$@"
 
 say "The download must be complete: everything the app needs is inside"
-for part in python/bin/python3 lib/libusb-1.0.dylib bin/adb bin/ffmpeg; do
+PARTS=(bin/adb)
+[ -x "$APP/Contents/MacOS/gl-engine" ] || PARTS+=(python/bin/python3 lib/libusb-1.0.dylib bin/ffmpeg)
+for part in "${PARTS[@]}"; do
   [ -e "$RES/$part" ] || die "$part is not in the app; a download without it would not run"
 done
 codesign --verify --deep --strict "$APP" || die "the signature of the app does not verify"

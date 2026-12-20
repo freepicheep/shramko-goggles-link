@@ -1,35 +1,65 @@
+import AppKit
 import GogglesLinkCore
 import SwiftUI
 
-/// The second tab: the picture out of the goggles. Research, and what people with a Mac can do for it.
-/// Nothing here starts anything.
+/// The second tab: the live picture DJI Goggles 3 share over USB, shown and recorded on this Mac
+/// (backend/gl_receive.py does the USB link and the goggles' protocol; the picture is decoded here).
+/// Never at the same time as sending: Start is off while the first tab's helper runs, and the other way round.
 struct ReceiveTab: View {
-    /// The first tab's stream runs on.
-    let isSending: Bool
+    let model: AppModel
+    /// The confirmation before the first Start of an app session (AppModel.needsReceiveConsent).
+    @State private var showsReceiveConsent = false
+
+    private var receiver: ReceiveModel { model.receiver }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Goggles to Mac").font(Theme.headline)
+                HStack(spacing: 8) {
+                    Text("Goggles to Mac").font(Theme.headline)
+                    Badge(text: "beta", tint: .orange)
+                }
                 Text("""
-                    Nothing in this app receives video from the goggles yet. Here you see where the work stands: \
-                    no promise, no date. The first tab sends your Mac to the goggles as always.
+                    Beta: not yet checked on a Mac with real goggles. Shows and records the live picture \
+                    DJI Goggles 3 share over the USB cable.
                     """)
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if isSending {
-                    Label("Your picture keeps running in the goggles.", systemImage: "checkmark.circle.fill")
-                        .font(.callout).foregroundStyle(.green)
-                }
+            }
+            picture
+            controls
+            if let line = statusText {
+                line.font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionTitle(text: "What is known")
-                Fact(text: "Goggles 3 can share DJI's live view over USB: H.264, 1080p, about 30 frames per second.")
-                Fact(text: """
-                    On Windows the goggles then look like a network adapter. As far as we know macOS has no driver \
-                    for that, so the Mac needs its own way in.
+                SectionTitle(text: "How to start")
+                Step(number: 1, text: """
+                    Unplug the goggles from the computer: DJI greys out the next setting while the cable \
+                    is in.
                     """)
-                Fact(text: "The drone's own stream, with more frames and more detail, is still being studied.")
+                Step(number: 2, text: """
+                    On the goggles: “Settings” → “About” → “OTG Wired Connection to Computer”: open it and \
+                    turn it on.
+                    """)
+                Step(number: 3, text: """
+                    Turn on “Share Liveview to Mobile Device via Wi-Fi” (5D button backward, third tile): \
+                    in OTG mode it shares the picture over the cable, despite the name.
+                    """)
+                Step(number: 4, text: "Plug the goggles into this Mac with a USB-C data cable, then turn the drone on.")
+                Step(number: 5, text: "Close DJI Assistant, then press Start here.")
+                Text("No picture after 10 seconds: switch that tile off and on again, then press Start.")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Fact(text: """
+                    Sending to the goggles and receiving from them never run at the same time: Start here is off \
+                    while your picture goes to the goggles, and sending is off while this tab receives.
+                    """)
+                Fact(text: """
+                    The picture is copied as the goggles send it, never re-encoded. Recordings go to \
+                    Movies › Goggles Link as .mp4, also copied.
+                    """)
             }
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "What we need from Mac people")
@@ -46,6 +76,164 @@ struct ReceiveTab: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var picture: some View {
+        ZStack {
+            LiveVideoView(feeder: receiver.feeder)
+            if receiver.status.phase != .live {
+                Text(pictureHint).font(.callout).foregroundStyle(Color.white.opacity(0.75))
+            }
+        }
+        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("The goggles' picture")
+    }
+
+    private var pictureHint: LocalizedStringKey {
+        receiver.isRunning ? "Waiting for the picture" : "No picture"
+    }
+
+    private var controls: some View {
+        HStack(spacing: 10) {
+            if receiver.isRunning {
+                Button("Stop", action: receiver.stop)
+                    .disabled(receiver.status.phase == .stopping)
+            } else {
+                Button("Start") {
+                    if model.needsReceiveConsent {
+                        showsReceiveConsent = true
+                    } else {
+                        model.startReceiving()
+                    }
+                }
+                .disabled(!model.canStartReceiving)
+            }
+            if receiver.status.recording {
+                Button("Stop recording") { receiver.setRecording(false) }
+                    .disabled(!receiver.canRecord)
+            } else {
+                Button("Record") { receiver.setRecording(true) }
+                    .disabled(!receiver.canRecord)
+            }
+            if !receiver.status.recordFile.isEmpty && !receiver.status.recording {
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: receiver.status.recordFile)])
+                }
+            }
+            Spacer(minLength: 8)
+            if let numbers {
+                Text(verbatim: numbers).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }
+        .confirmationDialog("Start receiving from the goggles?", isPresented: $showsReceiveConsent) {
+            Button("Start", action: model.confirmReceiving)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("""
+                Start changes three things on the goggles. Service mode: the goggles stay in it until you \
+                switch them off. The “Share Liveview to Mobile Device via Wi-Fi” tile is switched on; Stop \
+                switches it back off if this app switched it on. The small program ggl_lvrelay is copied to \
+                /data/local/tmp on the goggles; Stop deletes it. If the app crashes or the cable is pulled, \
+                ggl_lvrelay stays on the goggles until the next Start and Stop, or until you delete it; \
+                switching the goggles off still ends service mode and switches the tile off.
+                """)
+        }
+    }
+
+    /// The measured size, pictures a second and Mbit/s of what arrives (the helper measures them).
+    private var numbers: String? {
+        let status = receiver.status
+        guard receiver.isRunning, status.phase == .live else { return nil }
+        var parts: [String] = []
+        if let width = status.width, let height = status.height {
+            parts.append("\(width) × \(height)")
+        }
+        if let fps = status.fps {
+            parts.append(String(format: "%.1f fps", fps))
+        }
+        if let mbps = status.mbps {
+            parts.append(String(format: "%.1f Mbit/s", mbps))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// review aba57bae #5: the goggles are on USB but silent (backend/gl_receive.py message 'goggles_off', the same
+    /// detection as the Windows tab's rx_msg_goggles_off).
+    private var gogglesOffText: Text {
+        Text("""
+            The goggles are on USB but do not answer: most likely they are switched off and only charging, which \
+            still looks connected. Switch them on: press the power button once, then press it again and hold it \
+            for 2 seconds. If they are on, switch them off and on again.
+            """)
+    }
+
+    private var statusText: Text? {
+        let status = receiver.status
+        if model.isSending && !receiver.isRunning {
+            return Text("Start is off while your picture goes to the goggles. Stop sending first.")
+        }
+        if status.phase == .error {
+            if status.message == "busy" {
+                return Text("Another Goggles Link session is using the goggles. Stop it first.")
+            }
+            if status.message == "goggles_off" {
+                return gogglesOffText
+            }
+            return Text("Receiving stopped: \(status.detail)")
+        }
+        if status.message == "saved" {
+            return Text("Saved: \(status.recordFile)")
+        }
+        if status.message == "record_failed" {
+            return Text("Recording failed: \(status.detail)")
+        }
+        switch status.phase {
+        case .idle, .error:
+            return receiver.isRunning ? nil : Text("Press Start when the goggles are ready.")
+        case .preparing:
+            return status.message == "goggles_off" ? gogglesOffText : Text("Starting…")
+        case .waitingLink:
+            return Text("""
+                Looking for the goggles on USB. Use a data cable. Is “OTG Wired Connection to Computer” on? \
+                DJI lets you change it only with the cable out.
+                """)
+        case .waitingPicture:
+            if status.message == "picture_stopped" {
+                return Text("The picture stopped. Asking the goggles for it again.")
+            }
+            if status.message == "goggles_silent" {     // backend/gl_receive.py: the RNDIS path heard nothing
+                return Text("""
+                    No answer from the goggles over USB. Goggles that are switched off and only charging still \
+                    look connected: switch them on and wait for their normal view. Then check that “OTG Wired \
+                    Connection to Computer” is on. The app keeps asking every second.
+                    """)
+            }
+            return Text("""
+                Goggles found. Waiting for the picture: is the drone on, and “Share Liveview to Mobile \
+                Device via Wi-Fi” on?
+                """)
+        case .live:
+            return status.recording ? Text("Receiving and recording.") : Text("Receiving.")
+        case .stopping:
+            return Text("Stopping. A recording is finished first.")
+        }
+    }
+}
+
+/// One numbered step of the way to the picture.
+private struct Step: View {
+    let number: Int
+    let text: LocalizedStringKey
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(verbatim: "\(number).").foregroundStyle(.secondary).monospacedDigit().accessibilityHidden(true)
+            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

@@ -1,32 +1,8 @@
-# Gates G1-G6 + relative links on every push and pull request (scripts/gates.py).
-# G7 (build) and G8 (live goggles) are run by the lead by hand, never here.
-#
-# Decisions (t1-c stage 5, recorded in docs/wip/train-plan/t1-c-texts.md):
-# - ffmpeg for G2 comes from the Ubuntu archive (apt, signed distro package) on the ubuntu job.
-#   The windows job skips G2: no ffmpeg download in CI, so no unpinned binary to trust.
-# - G5 (ruff) runs as a separate non-blocking step until the repo has a ruff config; the base
-#   has 241 findings with ruff defaults.
-# - G6 compares with the PR base branch, or with the previous commit on a push.
-# - G3 (scripts/simulate_waiting.py) simulates the Windows USB stack (PnP data, libusb0 nodes) and
-#   runs on the windows job only: on Linux goggles_usb.Goggles.open() takes the libusb1 path,
-#   which the simulation does not fake (TypeError in _open_libusb1). pyusb is installed for it.
-# - CI fix 17: run 47154003176 lost its ubuntu job to the apt step (19 min instead of 20 s), then the
-#   20 min job limit. The apt step has its own 8 min limit (fails fast and by name), the gates step 25 min,
-#   each gate 900 s (scripts/gates.py --timeout names the hung test), the job 35 min.
-# - t3-ci (train 3): run 47283475379 ended the windows G4 at 900 s with 98 % of the tests done (the 360 site
-#   tests drive a headless browser on a software GPU there). Each gate 1800 s, the gates step 40 min, the job 50.
-# - 13.12.2026 (PR #342): the windows G4 of main took 1590-1792 s on three runs (Linux 950-1040 s), so the
-#   runner's spread alone crosses 1800 s: run 49116362292 ended G4 at 1800 s with 95 % done, the push run of
-#   the same commit passed in 1773 s. Each gate 2700 s, the gates step 55 min, the job 65. A hung test still
-#   ends there and is named (pytest's faulthandler_timeout=300 dumps its stack after 5 min).
-# - 17.12.2026 (lead 39): 22 runs queued in one day, 11 of them for heads a newer push had already replaced. A
-#   newer run of the same pull request (or the same branch) cancels the older one. `push` runs on main only: every
-#   other branch of ours has a pull request whose own run checks the same head (scripts/ and the merge script
-#   pr_merge_green.sh read only the pull request's checks, `gh pr checks`; main has no required status check).
-#   Lead 39 (later): only pull request runs are cancelled; every push to main keeps its run (a train merges several
-#   commits in a row, and a release tag must point at a commit whose run finished).
-# - Lead 39: every third-party action of this file is pinned by the SHA of its commit, the tag beside it (read from
-#   `gh api repos/<owner>/<action>/git/ref/tags/<tag>`), as in macos.yml.
+# Repository checks on every push to main and every pull request:
+# - Swift safety boundaries, receiver SHA-256 checksums, and shipped asset integrity
+# - Relative Markdown link check
+# - Injection scan on the diff (scripts/scan_injection.py)
+# - DCO sign-off check on pull requests from forks
 name: ci
 
 on:
@@ -42,13 +18,9 @@ permissions:
   contents: read
 
 jobs:
-  gates:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 65
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -59,84 +31,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Release tags for the tests that compare today's code with a release (tests/released_source.py fails in CI
-      # on a missing tag). A fork made on GitHub may hold none: fetch them read-only from the main repo over public
-      # HTTPS, no token. On the main repo the tag is there and nothing runs. '+' lets our tags replace a fork's own
-      # tag of the same name (otherwise the fetch refuses and this step fails).
-      - name: Release tags (a fork may have none)
-        run: |
-          if ! git rev-parse -q --verify 'refs/tags/v1.4.0^{commit}' >/dev/null; then
-            git fetch --quiet --no-tags https://github.com/AndriiShramko/shramko-goggles-link '+refs/tags/v*:refs/tags/v*'
-          fi
-          git rev-parse -q --verify 'refs/tags/v1.4.0^{commit}' >/dev/null
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: '3.13'
-      - name: Tools
-        run: python -m pip install --disable-pip-version-check pytest==8.3.5 ruff==0.17.6 pyusb==1.2.1
-      # The five needs_upstream tests (tests/test_bridge_goggles2.py, tests/test_bridge_guard_stages.py) compare our
-      # packet templates and limits with the real goggles-bridge. They skip unless SHRAMKO_GOGGLES_BRIDGE points at
-      # a checkout. Fetch it outside the workspace at exactly the pinned commit (PINNED_COMMIT in
-      # orchestrator/bridge_goggles2.py) and fail on any difference. No device on a hosted runner; the loader
-      # checks every file against orchestrator/goggles_bridge.sha256 before it imports anything.
-      - name: goggles-bridge at the pinned commit (for the needs_upstream tests)
-        run: |
-          pin=$(python -c "import re,pathlib; print(re.search(r\"PINNED_COMMIT = '([0-9a-f]{40})'\", pathlib.Path('orchestrator/bridge_goggles2.py').read_text(encoding='utf-8')).group(1))")
-          test "$pin" = "f15306426c0ba063daec9acf4dfdcf4538f5be69"
-          git clone --quiet https://github.com/Ammaar-Alam/goggles-bridge "$RUNNER_TEMP/goggles-bridge"
-          git -C "$RUNNER_TEMP/goggles-bridge" checkout --quiet "$pin"
-          test "$(git -C "$RUNNER_TEMP/goggles-bridge" rev-parse HEAD)" = "$pin"
-          echo "SHRAMKO_GOGGLES_BRIDGE=$RUNNER_TEMP/goggles-bridge" >> "$GITHUB_ENV"
-      - name: ffmpeg (distro package)
-        if: runner.os == 'Linux'
-        timeout-minutes: 14
-        run: |
-          # 08.12.2026: this step hit its 8-minute limit five times in one day on the runner's own apt mirror.
-          # Each try is bounded; a slow mirror is swapped for archive.ubuntu.com once, then the step fails as before.
-          apt_opts='-o Acquire::Retries=3 -o Acquire::http::Timeout=30'
-          get_ffmpeg() {
-            timeout 240 sudo apt-get update -qq $apt_opts &&
-            timeout 300 sudo apt-get install -y -qq --no-install-recommends $apt_opts ffmpeg
-          }
-          if ! get_ffmpeg; then
-            echo "::warning::apt on the runner's mirror was too slow; trying archive.ubuntu.com"
-            sudo sed -i 's#http://azure.archive.ubuntu.com/ubuntu#http://archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
-            get_ffmpeg
-          fi
-          ffmpeg -version | head -1
-      - name: Base for G6
+      - name: Swift safety boundaries, receiver checksums, and assets
+        run: python -X utf8 scripts/check_swift_boundaries.py
+      - name: Relative Markdown links
+        run: python -X utf8 scripts/check_links.py
+      - name: Injection scan on diff
         run: |
           if [ -n "${{ github.base_ref }}" ]; then
-            echo "GATE_BASE=origin/${{ github.base_ref }}" >> "$GITHUB_ENV"
+            base="origin/${{ github.base_ref }}"
           else
-            echo "GATE_BASE=HEAD~1" >> "$GITHUB_ENV"
+            base="HEAD~1"
           fi
-      - name: Gates G1-G4, G6, links (G2 Linux only, G3 Windows only)
-        timeout-minutes: 55
-        run: |
-          skip=G5,G3
-          if [ "$RUNNER_OS" != "Linux" ]; then skip=G5,G2; fi
-          python -X utf8 scripts/gates.py --skip "$skip" --base "$GATE_BASE" --timeout 2700
-      - name: G5 ruff (non-blocking until a ruff config lands)
-        continue-on-error: true
-        run: python -X utf8 scripts/gates.py --only G5
-      - name: Gate logs
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
-        with:
-          name: gate-logs-${{ matrix.os }}
-          path: logs/gates/
+          python -X utf8 scripts/scan_injection.py --diff "${base}...HEAD"
 
-  # DCO (lead 39, 17.12.2026): every commit of a pull request, merge commits aside, carries a `Signed-off-by:` line
-  # (`git commit -s`, CONTRIBUTING.md "License of contributions"). Pull requests only; it reads the history, writes
-  # nothing, no token kept (persist-credentials: false), the one action pinned by SHA (as in macos.yml).
-  # Tests: tests/test_ci_dco.py runs this step's script on a temporary repository.
-  # A pull request runs its own copy of this file, but changes to .github/workflows in someone else's pull request are
-  # cut out when it is taken in, so a pull request cannot weaken this check for itself. Merge commits are not checked:
-  # they are people's GitHub merges of main into their branch.
-  # Pull requests from forks only (lead 39, 17.12.2026): a branch of this repository is pushed only by the maintainer's
-  # agents (nobody else has write access), and a release pull request carries commits already taken in; the head
-  # repository of a pull request is set by GitHub, a fork cannot pass itself off as this repository.
   dco:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04

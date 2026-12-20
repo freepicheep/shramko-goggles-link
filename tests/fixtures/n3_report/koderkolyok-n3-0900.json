@@ -1,9 +1,0 @@
-{
-  "source": "https://github.com/AndriiShramko/shramko-goggles-link/issues/7#issuecomment-7493849055",
-  "device": "DJI Goggles N3 (zv300), firmware 01.00.09.00, read by @koderkolyok with --experimental-n3-report 1.6.4",
-  "note": "Answers of two read-only commands, anonymised. 'id': the 200-character cut printed in his report (check 10) plus the end 'r:su:s0' he named in the bug report. 'cpuinfo': the first line printed in his report (check 4) and the 'CPU architecture: 8' line he named; the other lines are the layout of an arm64 5.x kernel, values are placeholders.",
-  "id": "uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:su:s0\n",
-  "report_id_cut": "uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:",
-  "cpuinfo": "processor\t: 0\nBogoMIPS\t: 0.00\nFeatures\t: fp asimd\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x0\nCPU part\t: 0x000\nCPU revision\t: 0\n\nprocessor\t: 1\nBogoMIPS\t: 0.00\nFeatures\t: fp asimd\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU variant\t: 0x0\nCPU part\t: 0x000\nCPU revision\t: 0\n",
-  "report_cpuinfo_first": "processor : 0"
-}

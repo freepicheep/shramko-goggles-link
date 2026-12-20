@@ -1,0 +1,84 @@
+[
+ {
+  "row": "",
+  "parsed": null,
+  "transport": null
+ },
+ {
+  "row": "List of devices attached",
+  "parsed": [
+   "List",
+   "of",
+   "devices attached"
+  ],
+  "transport": null
+ },
+ {
+  "row": "abc\tdevice product:e3t model:X transport_id:7",
+  "parsed": [
+   "abc",
+   "device",
+   "product:e3t model:X transport_id:7"
+  ],
+  "transport": "7"
+ },
+ {
+  "row": "abc device",
+  "parsed": [
+   "abc",
+   "device",
+   ""
+  ],
+  "transport": null
+ },
+ {
+  "row": "(no serial number)  device transport_id:3",
+  "parsed": [
+   "(no serial number)",
+   "device",
+   "transport_id:3"
+  ],
+  "transport": "3"
+ },
+ {
+  "row": "abc   no permissions (user in plugdev group); see [x] transport_id:4",
+  "parsed": [
+   "abc",
+   "no permissions",
+   "(user in plugdev group); see [x] transport_id:4"
+  ],
+  "transport": "4"
+ },
+ {
+  "row": "abc unauthorized usb:1-1 transport_id:12",
+  "parsed": [
+   "abc",
+   "unauthorized",
+   "usb:1-1 transport_id:12"
+  ],
+  "transport": "12"
+ },
+ {
+  "row": "abc newstate more words",
+  "parsed": [
+   "abc",
+   "newstate",
+   "more words"
+  ],
+  "transport": null
+ },
+ {
+  "row": "abc",
+  "parsed": null,
+  "transport": null
+ },
+ {
+  "row": "  abc offline  ",
+  "parsed": [
+   "abc",
+   "offline",
+   ""
+  ],
+  "transport": null
+ }
+]

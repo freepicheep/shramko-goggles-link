@@ -1,5 +1,7 @@
 import Foundation
+import GogglesAnalog
 import GogglesLinkCore
+import GogglesProtocol
 import Observation
 import os
 
@@ -32,9 +34,18 @@ final class AppModel {
     private(set) var community: Community?
     /// The sheet that is open over the window.
     var sheet: WindowSheet?
+    /// Native Swift Analog FPV panel controller.
+    let analog: AnalogModel
+    /// Native Swift Goggles -> Mac live receiver (1.8.1 beta).
+    let receiver = ReceiveModel()
+    /// Consent card shown once per app session before starting Goggles -> Mac.
+    private var receiveConsent = ReceiveConsent()
+    var needsReceiveConsent: Bool { !receiveConsent.isGiven }
 
     private let defaults: UserDefaults
     private let locator: ToolLocator
+    private let streamRunningFlag: Locked<Bool>
+    private let adbPathBox: Locked<String?>
     private var backend: BackendProcess?
     private var poller: Task<Void, Never>?
     private var hasAskedForScreenRecording = false
@@ -44,12 +55,24 @@ final class AppModel {
 
     init(defaults: UserDefaults = .standard, community: Community? = nil) {
         self.defaults = defaults
-        self.locator = ToolLocator(resources: Self.resourcesRoot())
-        self.toolchain = locator.locate()
+        let resources = Self.resourcesRoot()
+        let execDir = Bundle.main.executableURL?.deletingLastPathComponent().path
+        self.locator = ToolLocator(resources: resources, executableDirectory: execDir)
+        let initialToolchain = locator.locate()
+        self.toolchain = initialToolchain
         self.hasAcceptedTerms = defaults.integer(forKey: Self.termsKey) >= Self.termsVersion
         self.showsConnectGuide = !defaults.bool(forKey: Self.guideKey)
         self.settings = Self.loadSettings(from: defaults)
         self.community = community ?? Self.bundledCommunity()
+        let runningFlag = Locked(false)
+        self.streamRunningFlag = runningFlag
+        let adbPathBox = Locked<String?>(initialToolchain.paths[.adb])
+        self.adbPathBox = adbPathBox
+        self.analog = AnalogModel(
+            adbPath: { adbPathBox.value.map(URL.init(fileURLWithPath:)) },
+            builtinChannel: Self.bundledAnalogChannel(),
+            sessionBusy: { runningFlag.value }
+        )
         refreshEnvironment()
         poller = Task { [weak self] in
             while !Task.isCancelled {
@@ -65,14 +88,23 @@ final class AppModel {
     /// the new helper when the old one's end arrives, and Stop would do nothing.
     private var isIdle: Bool { !snapshot.isRunning && backend == nil }
 
+    var isSending: Bool { !isIdle }
+
+    var canStartReceiving: Bool {
+        hasAcceptedTerms && toolchain.engine != nil && isIdle && !receiver.isRunning && !analog.isBusy
+    }
+
     var canStart: Bool {
-        hasAcceptedTerms && toolchain.isComplete && isIdle
-            && (settings.source == .test || screenRecordingAllowed)
+        hasAcceptedTerms && toolchain.isComplete && isIdle && !receiver.isRunning
+            && analog.pcScreenGate == nil
+            && (!settings.needsScreenRecording || screenRecordingAllowed)
+            && (!settings.followsHead || canFollowHead)
+            && (settings.source != .film || hasFilm)
             && (settings.source != .window || chosenWindow != nil)
     }
 
     var needsScreenRecordingPermission: Bool {
-        settings.source != .test && !screenRecordingAllowed
+        settings.needsScreenRecording && !screenRecordingAllowed
     }
 
     /// The window the settings name, while it is open.
@@ -95,6 +127,12 @@ final class AppModel {
     /// Windows can only be shown by the app's own capture helper.
     var canShowWindows: Bool { Self.captureHelper != nil }
 
+    /// Films, websites and a screen fixed in space are drawn by the engine only.
+    var canFollowHead: Bool { toolchain.engine != nil }
+
+    /// The chosen film is still where it was.
+    var hasFilm: Bool { !settings.film.isEmpty && FileManager.default.fileExists(atPath: settings.film) }
+
     // MARK: - Actions
 
     func acceptTerms() {
@@ -116,6 +154,7 @@ final class AppModel {
         guard hasAcceptedTerms, !showsConnectGuide else { return }
         self.sheet = sheet
         if sheet == .people { refreshCommunity() }
+        if sheet == .analog { analog.open() }
     }
 
     /// The Mac sees the goggles on USB (or is already talking to them).
@@ -139,6 +178,21 @@ final class AppModel {
         launch(kind: .stream, arguments: settings.backendArguments(captureHelper: Self.captureHelper))
     }
 
+    func confirmReceiving() {
+        receiveConsent.give()
+        startReceiving()
+    }
+
+    func startReceiving() {
+        guard canStartReceiving,
+              let args = receiveConsent.arguments(folder: ReceiveModel.folder),
+              let command = toolchain.receiveCommand(
+                  arguments: args,
+                  baseEnvironment: ProcessInfo.processInfo.environment
+              ) else { return }
+        receiver.start(command: command)
+    }
+
     func uninstallReceiver() {
         guard hasAcceptedTerms, toolchain.isComplete, isIdle else { return }
         launch(kind: .uninstall, arguments: ["uninstall"])
@@ -146,6 +200,10 @@ final class AppModel {
 
     func stop() {
         backend?.requestStop()
+    }
+
+    func send(_ request: HeadRequest) {
+        backend?.send(request.line)
     }
 
     func requestScreenRecording() {
@@ -165,7 +223,10 @@ final class AppModel {
 
     func refreshEnvironment() {
         let found = locator.locate()
-        if found != toolchain { toolchain = found }
+        if found != toolchain {
+            toolchain = found
+            adbPathBox.value = found.paths[.adb]
+        }
         let usb = SystemProbes.djiDeviceOnUSB()
         if usb != djiDeviceOnUSB { djiDeviceOnUSB = usb }
         let allowed = SystemProbes.screenRecordingAllowed()
@@ -207,6 +268,7 @@ final class AppModel {
         do {
             try process.start()
             backend = process
+            streamRunningFlag.value = true
             if kind == .stream {
                 streamActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
                                                                        reason: "Streaming to the goggles")
@@ -227,6 +289,7 @@ final class AppModel {
     private func backendEnded(exitCode: Int) {
         snapshot = snapshot.ended(exitCode: exitCode)
         backend = nil
+        streamRunningFlag.value = false
         if let streamActivity {
             ProcessInfo.processInfo.endActivity(streamActivity)
         }
@@ -246,7 +309,7 @@ final class AppModel {
     private static func bundledCommunity() -> Community? {
         guard let resources = resourcesRoot() else { return nil }
         let folder = URL(fileURLWithPath: resources)
-        for path in ["community.json", "../gui/ui/community/snapshot.json"] {
+        for path in ["community.json", "../assets/community.json"] {
             if let data = try? Data(contentsOf: folder.appendingPathComponent(path)),
                let community = Community.parse(data) {
                 return community
@@ -255,12 +318,26 @@ final class AppModel {
         return nil
     }
 
-    /// The capture helper next to the app's own program (scripts/build_app.sh puts it there);
-    /// nil in a development run, where ffmpeg grabs the screen.
+    private static func bundledAnalogChannel() -> URL? {
+        guard let resources = resourcesRoot() else { return nil }
+        let folder = URL(fileURLWithPath: resources)
+        for path in ["analog_channel_builtin.json", "../assets/analog_channel_builtin.json"] {
+            let candidate = folder.appendingPathComponent(path)
+            if FileManager.default.fileExists(atPath: candidate.path),
+               FileManager.default.fileExists(atPath: candidate.path + ".sig") {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    /// The capture helper next to the app's own program (scripts/build_app.sh puts it there), or the engine,
+    /// which captures by itself; nil in a development run, where ffmpeg grabs the screen.
     private static let captureHelper: String? = {
         guard runsAsApp, let program = Bundle.main.executableURL else { return nil }
-        let helper = program.deletingLastPathComponent().appendingPathComponent("gl-capture").path
-        return FileManager.default.isExecutableFile(atPath: helper) ? helper : nil
+        return ["gl-capture", "gl-engine"]
+            .map { program.deletingLastPathComponent().appendingPathComponent($0).path }
+            .first(where: FileManager.default.isExecutableFile)
     }()
 
     /// The app bundle's Resources; in a development run (`swift run`) the project folder named

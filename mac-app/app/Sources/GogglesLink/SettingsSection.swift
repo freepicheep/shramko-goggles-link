@@ -1,5 +1,6 @@
 import GogglesLinkCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The choices under the picture, as chips: what is shown, how it is framed, how far it is zoomed,
 /// and a chip for the rarely needed settings. Every change makes a new StreamSettings value and
@@ -7,6 +8,7 @@ import SwiftUI
 struct SettingChips: View {
     let model: AppModel
     @State private var showsAdvanced = false
+    @State private var choosesFilm = false
 
     private static let zoomSteps: [Double] = [1, 1.25, 1.5, 2, 2.5, 3]
     private static let sourceWidth: CGFloat = 120
@@ -14,7 +16,7 @@ struct SettingChips: View {
     var body: some View {
         HStack(spacing: 8) {
             sourceChip
-            if model.settings.source != .test {
+            if model.settings.showsScreen {
                 framingChip
                 zoomChip
             }
@@ -29,6 +31,9 @@ struct SettingChips: View {
             .popover(isPresented: $showsAdvanced, arrowEdge: .bottom) {
                 AdvancedSettings(model: model)
             }
+        }
+        .fileImporter(isPresented: $choosesFilm, allowedContentTypes: [.movie]) { chosen in
+            if case .success(let file) = chosen { model.update(model.settings.with(film: file.path)) }
         }
     }
 
@@ -50,6 +55,21 @@ struct SettingChips: View {
                     }
                 }
             }
+            if model.canFollowHead {
+                Section("360° film") {
+                    if model.hasFilm {
+                        Toggle(model.filmName, isOn: selection(isOn: model.settings.source == .film) {
+                            model.settings.with(source: .film)
+                        })
+                    }
+                    Button("Choose a film…") { choosesFilm = true }
+                }
+                Section("360° website") {
+                    ForEach(StreamSettings.Website.allCases, id: \.self) { website in
+                        Toggle(website.label, isOn: selection(isOn: isShowing(website)) { model.settings.with(website: website) })
+                    }
+                }
+            }
             Toggle("Test picture", isOn: selection(isOn: model.settings.source == .test) {
                 model.settings.with(source: .test)
             })
@@ -63,6 +83,9 @@ struct SettingChips: View {
                 Text("Fill goggles").tag(StreamSettings.Picture.fill)
             }
             .pickerStyle(.inline).labelsHidden()
+            if model.canFollowHead {
+                Toggle("Fixed in space", isOn: model.binding(\.isFixedInSpace, StreamSettings.with(isFixedInSpace:)))
+            }
         }
     }
 
@@ -102,10 +125,16 @@ struct SettingChips: View {
         model.settings.source == .window && model.settings.windowID == window.id
     }
 
+    private func isShowing(_ website: StreamSettings.Website) -> Bool {
+        model.settings.source == .web && model.settings.website == website
+    }
+
     private var sourceSymbol: String {
         switch model.settings.source {
         case .desktop: return "display"
         case .window: return "macwindow"
+        case .film: return "pano"
+        case .web: return "globe"
         case .test: return "tv"
         }
     }
@@ -113,6 +142,8 @@ struct SettingChips: View {
     private var sourceName: String {
         switch model.settings.source {
         case .test: return String(localized: "Test picture")
+        case .film: return model.hasFilm ? model.filmName : String(localized: "Film not found – choose another")
+        case .web: return model.settings.website.label
         case .window where model.isChosenWindowAway: return String(localized: "Window minimised")
         case .window: return model.chosenWindow?.label ?? String(localized: "Window closed – choose another")
         case .desktop: break
@@ -122,7 +153,7 @@ struct SettingChips: View {
     }
 
     private var framingName: String {
-        model.settings.picture == .fit ? String(localized: "Whole screen") : String(localized: "Fill goggles")
+        model.settings.isFixedInSpace ? String(localized: "Fixed in space") : model.settings.picture == .fit ? String(localized: "Whole screen") : String(localized: "Fill goggles")
     }
 
     private static func zoomName(_ zoom: Double) -> String {
@@ -161,19 +192,35 @@ private struct AdvancedSettings: View {
             Stepper("Bitrate: \(model.settings.megabits) Mbit/s",
                     value: model.binding(\.megabits, StreamSettings.with(megabits:)),
                     in: StreamSettings.bitrateRange, step: Self.bitrateStep)
-            if model.canShowWindows, model.settings.source != .test {
+            if model.canShowWindows, model.settings.showsScreen {
                 Toggle("Show frame rate in the goggles",
                        isOn: model.binding(\.showsFrameRate, StreamSettings.with(showsFrameRate:)))
             }
-            if model.settings.source != .test, frame.canMoveHorizontally {
+            if model.settings.showsFilm {
+                Stepper("View: \(Int(model.settings.filmAngle))° of the film",
+                        value: model.binding(\.filmAngle, StreamSettings.with(filmAngle:)), in: StreamSettings.filmAngleRange, step: 10)
+            }
+            if model.settings.showsScreen, model.settings.isFixedInSpace {
+                Stepper("Screen in space: \(Int(model.settings.spaceSize))° wide",
+                        value: model.binding(\.spaceSize, StreamSettings.with(spaceSize:)), in: StreamSettings.spaceSizeRange, step: 5)
+                Slider(value: model.binding(\.spaceCurve, StreamSettings.with(spaceCurve:)), in: StreamSettings.spaceCurveRange) {
+                    Text("Curve")
+                } minimumValueLabel: {
+                    Text("flat").font(.caption).foregroundStyle(.secondary)
+                } maximumValueLabel: {
+                    Text("round").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if model.settings.showsScreen, frame.canMoveHorizontally {
                 position("Position ↔", \.panX, StreamSettings.with(panX:), low: "left", high: "right")
             }
-            if model.settings.source != .test, frame.canMoveVertically {
+            if model.settings.showsScreen, frame.canMoveVertically {
                 position("Position ↕", \.panY, StreamSettings.with(panY:), low: "top", high: "bottom")
             }
             Button("Reset to defaults") {
                 model.update(StreamSettings(source: model.settings.source,
-                                            displayIndex: model.settings.displayIndex))
+                                            displayIndex: model.settings.displayIndex, film: model.settings.film,
+                                            isFixedInSpace: model.settings.isFixedInSpace))
             }
         }
         .formStyle(.grouped)

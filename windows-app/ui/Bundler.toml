@@ -1,0 +1,13 @@
+format_version = 2
+
+[apps.GogglesLink]
+identifier = "eu.flyreelstudio.shramko-goggles-link"
+product = "goggles-link-window"
+version = "1.8.0"
+category = "public.app-category.utilities"
+icon = "../../packaging/icon/icon.png"
+
+[apps.GogglesLink.metadata]
+license = "AGPL-3.0-or-later"
+description = "Mirror a PC screen or FPV simulator into DJI Goggles over USB"
+homepage = "https://github.com/AndriiShramko/shramko-goggles-link"

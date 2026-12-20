@@ -73,15 +73,13 @@ struct StreamSettingsTests {
 
 @Suite("Werkzeugsuche")
 struct ToolchainTests {
-    private func locator(existing: Set<String>, resources: String? = "/App/Resources") -> ToolLocator {
-        ToolLocator(resources: resources, exists: { existing.contains($0) })
-    }
+    private let engine = "/App/Resources/../MacOS/gl-engine"
+    private let files = "/App/Resources/upstream/goggles-mods/dist/SHA256SUMS.txt"
 
-    private let bundledParts: Set<String> = [
-        "/App/Resources/backend/gl_backend.py",
-        "/App/Resources/upstream/orchestrator/deploy_goggles3.py",
-        "/App/Resources/pydeps/usb/core.py",
-    ]
+    private func locator(existing: Set<String>, resources: String? = "/App/Resources",
+                         executableDirectory: String? = nil) -> ToolLocator {
+        ToolLocator(resources: resources, executableDirectory: executableDirectory, exists: { existing.contains($0) })
+    }
 
     @Test("Ohne alles fehlt alles")
     func nothingFound() {
@@ -93,19 +91,17 @@ struct ToolchainTests {
 
     @Test("Mitgelieferte Werkzeuge haben Vorrang vor Homebrew")
     func bundledWins() {
-        let toolchain = locator(existing: bundledParts.union([
-            "/App/Resources/bin/adb", "/opt/homebrew/bin/adb",
-        ])).locate()
+        let toolchain = locator(existing: [
+            engine, files, "/App/Resources/bin/adb", "/opt/homebrew/bin/adb",
+        ]).locate()
 
         #expect(toolchain.paths[.adb] == "/App/Resources/bin/adb")
     }
 
     @Test("Homebrew auf Apple Silicon und auf Intel wird gefunden")
     func homebrewPrefixes() {
-        let toolchain = locator(existing: ["/opt/homebrew/bin/ffmpeg", "/usr/local/lib/libusb-1.0.dylib"]).locate()
-
-        #expect(toolchain.paths[.ffmpeg] == "/opt/homebrew/bin/ffmpeg")
-        #expect(toolchain.paths[.libusb] == "/usr/local/lib/libusb-1.0.dylib")
+        #expect(locator(existing: ["/opt/homebrew/bin/adb"]).locate().paths[.adb] == "/opt/homebrew/bin/adb")
+        #expect(locator(existing: ["/usr/local/bin/adb"]).locate().paths[.adb] == "/usr/local/bin/adb")
     }
 
     @Test("Ein leerer upstream-Ordner zählt nicht als vorhanden")
@@ -117,29 +113,21 @@ struct ToolchainTests {
 
     @Test("Vollständige Werkzeugkette ergibt den Startbefehl")
     func completeCommand() throws {
-        let toolchain = locator(existing: bundledParts.union([
-            "/opt/homebrew/bin/python3", "/opt/homebrew/bin/adb", "/opt/homebrew/bin/ffmpeg",
-            "/opt/homebrew/lib/libusb-1.0.dylib",
-        ])).locate()
+        let toolchain = locator(existing: [engine, files, "/opt/homebrew/bin/adb"]).locate()
 
         let command = try #require(toolchain.command(backendArguments: ["--watch-parent", "detect"],
-                                                     baseEnvironment: ["HOME": "/Users/x"]))
+                                                     baseEnvironment: ["HOME": "/Users/x", "TMPDIR": "/t"]))
 
         #expect(toolchain.isComplete)
-        #expect(command.executable == "/opt/homebrew/bin/python3")
-        #expect(command.arguments == ["-B", "-s", "-u", "/App/Resources/backend/gl_backend.py",
-                                      "--watch-parent", "detect"])
+        #expect(command.executable == engine)
+        #expect(command.arguments == ["--watch-parent", "detect"])
         #expect(command.environment["SHRAMKO_ADB"] == "/opt/homebrew/bin/adb")
-        #expect(command.environment["GL_LIBUSB"] == "/opt/homebrew/lib/libusb-1.0.dylib")
-        #expect(command.environment["PATH"]?.hasPrefix("/opt/homebrew/bin:") == true)
+        #expect(command.environment["GL_UPSTREAM"] == "/App/Resources/upstream")
     }
 
-    @Test("Fremde Python-Variablen werden nicht an das Hilfsprogramm vererbt")
+    @Test("Fremde Variablen werden nicht an das Hilfsprogramm vererbt")
     func environmentIsNotInherited() throws {
-        let toolchain = locator(existing: bundledParts.union([
-            "/opt/homebrew/bin/python3", "/opt/homebrew/bin/adb", "/opt/homebrew/bin/ffmpeg",
-            "/opt/homebrew/lib/libusb-1.0.dylib",
-        ])).locate()
+        let toolchain = locator(existing: [engine, files, "/opt/homebrew/bin/adb"]).locate()
 
         let command = try #require(toolchain.command(
             backendArguments: [],
@@ -149,6 +137,41 @@ struct ToolchainTests {
         #expect(command.environment["PYTHONPATH"] == nil)
         #expect(command.environment["PYTHONSTARTUP"] == nil)
         #expect(command.environment["DYLD_INSERT_LIBRARIES"] == nil)
+    }
+}
+
+@Suite("The Swift engine")
+struct EngineToolchainTests {
+    private let engine = "/App/Resources/../MacOS/gl-engine"
+    private let files = "/App/Resources/upstream/goggles-mods/dist/SHA256SUMS.txt"
+
+    private func toolchain(_ existing: Set<String>, executableDirectory: String? = nil) -> Toolchain {
+        ToolLocator(resources: "/App/Resources", executableDirectory: executableDirectory,
+                    exists: { existing.contains($0) }).locate()
+    }
+
+    @Test("It needs only gl-engine, adb and the files for the goggles")
+    func needs() throws {
+        #expect(toolchain([engine]).missing == [.upstream, .adb])
+        #expect(toolchain([engine, files]).command(backendArguments: [], baseEnvironment: [:]) == nil)
+
+        let complete = toolchain([engine, files, "/opt/homebrew/bin/adb"])
+        let command = try #require(complete.command(
+            backendArguments: ["--watch-parent", "detect"],
+            baseEnvironment: ["HOME": "/Users/x", "TMPDIR": "/t", "DYLD_INSERT_LIBRARIES": "/tmp/evil.dylib"]))
+
+        #expect(complete.isComplete)
+        #expect(command == BackendCommand(
+            executable: engine, arguments: ["--watch-parent", "detect"],
+            environment: ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/Users/x", "TMPDIR": "/t", "LANG": "en_US.UTF-8",
+                          "GL_UPSTREAM": "/App/Resources/upstream", "SHRAMKO_ADB": "/opt/homebrew/bin/adb"]))
+    }
+
+    @Test("Without gl-engine next to the app, the development binary folder is also checked")
+    func devFallback() {
+        #expect(toolchain([files, "/opt/homebrew/bin/adb"]).missing == [.engine])
+        let dev = toolchain(["/Dev/gl-engine", files, "/opt/homebrew/bin/adb"], executableDirectory: "/Dev")
+        #expect(dev.isComplete && dev.engine == "/Dev/gl-engine")
     }
 }
 
@@ -163,7 +186,8 @@ struct GuidanceTests {
           arguments: ["second_copy", "adb_missing", "ffmpeg_missing", "libusb_missing", "not_goggles3",
                       "two_goggles", "service_mode_failed", "adb_never_online", "deploy_safety_stop",
                       "deploy_failed", "deploy_refused", "encode_failed", "picture_stopped", "goggles_lost",
-                      "tinkerglass", "usb_busy", "goggles_silent", "bad_options", "uninstall_failed"])
+                      "tinkerglass", "usb_busy", "goggles_silent", "bad_options", "uninstall_failed",
+                      "window_closed", "no_driver", "assistant_open", "film_refused"])
     func everyErrorCodeHasHelp(code: String) {
         let help = Guidance.help(forErrorCode: code)
 
@@ -179,7 +203,7 @@ struct GuidanceTests {
     @Test("Für Homebrew-Werkzeuge gibt es einen Installationsbefehl, für mitgelieferte Teile nicht")
     func installCommands() {
         #expect(Guidance.installCommand(for: .adb) == "brew install --cask android-platform-tools")
-        #expect(Guidance.installCommand(for: .ffmpeg) == "brew install ffmpeg")
-        #expect(Guidance.installCommand(for: .backend) == nil)
+        #expect(Guidance.installCommand(for: .engine) == nil)
+        #expect(Guidance.installCommand(for: .upstream) == nil)
     }
 }

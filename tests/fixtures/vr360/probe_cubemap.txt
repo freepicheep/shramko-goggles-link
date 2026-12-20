@@ -1,8 +1,0 @@
-Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'room.mp4':
-  Metadata:
-    major_brand     : isom
-  Duration: 00:01:00.00, start: 0.000000, bitrate: 20000 kb/s
-  Stream #0:0[0x1](und): Video: hevc (Main) (hvc1 / 0x31637668), yuv420p(tv, progressive), 3072x2048, 19000 kb/s, 30 fps, 30 tbr, 15360 tbn (default)
-      Side data:
-        spherical: cubemap 0
-  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 128 kb/s (default)

@@ -18,7 +18,7 @@ struct DirectionTabs: View {
             }
             tab(.fromGoggles) {
                 Text("Goggles → Mac")
-                Badge(text: "research", tint: .secondary)
+                Badge(text: "beta", tint: .orange)
             }
         }
         .padding(3)

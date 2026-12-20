@@ -15,7 +15,7 @@ Facts from README pages read in the research; the code was not run. Confidence: 
 | Project | Goggles | How it gets video | Output | Licence |
 |---|---|---|---|---|
 | [wllm-rbnt/third-eye](https://github.com/wllm-rbnt/third-eye) | Goggles 3 (H) | A Linux board (Raspberry Pi 4B) acts as the phone: USB raw-gadget, AOA 2.0 or the iOS role (iAP2) without an MFi chip | H.264 Annex-B, 1920x1080, 30 fps, bytes as on the wire; record with `-c copy` (H). Bitrate not given | MIT |
-| [knpuma/goggle-3-liveview](https://github.com/knpuma/goggle-3-liveview) | Goggles 3 | Goggles setting "OTG Wired Connection" plus LiveView sharing; the goggles appear as a USB network adapter (RNDIS) and send UDP from 192.168.60.2:9003 (H, read in its code) | Preview 1080p, recording re-encoded to MPEG-4 mp4 without sound; the stream is H.264 (H). Bitrate not named | MIT (FFmpeg LGPL) |
+| [knpuma/goggle-3-liveview](https://github.com/knpuma/goggle-3-liveview) | Goggles 3 | Goggles setting "OTG Wired Connection to Computer" plus "Share Liveview to Mobile Device via Wi-Fi" (on or off is an open question, see RECEIVER-DESIGN section 2); the goggles appear as a USB network adapter (RNDIS) and send UDP from 192.168.60.2:9003 (H, read in its code) | Preview 1080p, recording re-encoded to MPEG-4 mp4 without sound; the stream is H.264 (H). Bitrate not named | MIT (FFmpeg LGPL) |
 | [Kristian-Buriasco/gogglecast](https://github.com/Kristian-Buriasco/gogglecast) | Goggles 3 | USB-C, own reverse of the protocol, libusb daemon | H.264 passthrough; up to 59/60 fps "if the goggles give it" (tests saw 35 and 60); about 30 fps is the goggles' encoding mode (M) | GPL-3.0-or-later |
 | [SquirrelCast](https://xnuclearsquirrel.github.io/SquirrelCast-Public/) | O3/O4 goggles, Goggles 3 | An Android phone on USB-C to the goggles; Windows receiver over the goggles' Wi-Fi sharing | WebRTC/RTSP; frame parameters not named | Closed source |
 | [samuelsadok/dji_protocol](https://github.com/samuelsadok/dji_protocol) | Goggles N3 (checked), Mavic Pro RC | `usb_mobile_protocol.md`: iOS role by MFi, interface 1 alt 1, DUML plus video on port 22346; N3 needs two DUML start commands repeated every 5 s (H) | Raw H.264; size not named | None stated |
@@ -38,9 +38,9 @@ Licences. Our project is AGPL-3.0-or-later.
 
 ### Track A: DJI liveview over USB, no root (start here)
 
-Goggles 3 first. Use the public ways above: the RNDIS "OTG Wired Connection + LiveView sharing" path, the libusb protocol, the phone-role emulation, and for N3 the MFi-role protocol.
+Goggles 3 first. Use the public ways above: the RNDIS "OTG Wired Connection to Computer" path, the libusb protocol, the phone-role emulation, and for N3 the MFi-role protocol.
 
-What it gives: H.264, 1080p, about 30 fps (possibly up to 60). The OSD is baked into the picture unless the goggles' own setting Settings > Camera > Advanced Camera Settings > Camera View Recording is on; then the pilot still sees the OSD and the feed is clean (H, three independent READMEs).
+What it gives: H.264, 1080p, about 30 fps (possibly up to 60). What the picture holds is set by the goggles' own setting Settings > Camera > Advanced Camera Settings > Camera View Recording (CVR). Public projects report: knpuma/goggle-3-liveview says to keep CVR enabled when no aircraft is linked (with OTG and LiveView sharing); AeroCrafter/Goggles3-Toolkit and gogglecast report that with CVR on the stream is the goggles' own screen (OSD, menus, no drone needed), and with CVR off it is the clean drone camera. Not yet checked on our goggles. Seen 18.12 on firmware 01.00.16.00: the Advanced Camera Settings entry is not in Settings > Camera while no aircraft is linked (the list ends at "Air Unit Storage"), so CVR can be set only with the drone on.
 
 The goggles composite and encode this stream, so its ceiling is DJI's liveview ceiling. Whether it is a pass-through of the air unit or a re-encode in the goggles is unknown.
 
@@ -113,7 +113,7 @@ Two tabs at the top of the window: "PC to goggles" (today's window) and "Goggles
 - Whether the stream is an air-unit pass-through or a re-encode in the goggles.
 - Latency: nobody has measured it.
 - Reading the OSD data separately; a DUML switch for Camera View Recording.
-- Whether N3 needs the same OTG/LiveView setting as Goggles 3.
+- Whether N3 needs the same OTG setting as Goggles 3.
 - Last-commit dates of the projects above (the pages did not show them).
 
 ## Safety

@@ -1,3 +1,0 @@
-# DJI Goggles 3 only (product 0020, used in normal and service/ADB mode). Lets the logged-in user talk to them without root.
-# Must sort before 73-seat-late.rules, otherwise the uaccess tag has no effect. plugdev is a fallback.
-SUBSYSTEM=="usb", ATTR{idVendor}=="2ca3", ATTR{idProduct}=="0020", MODE="0660", GROUP="plugdev", TAG+="uaccess"

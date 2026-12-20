@@ -47,10 +47,11 @@ compositing."), which is why the overlay is in the recording at all.
   View Recording.' To record a clean v[ideo]…" → **enable → OSD in; disable → clean**.
 - **third-eye**: "toggle" — no direction given.
 - **goggle-3-liveview** (bench, no drone linked): "keep enabled" — no direction about the
-  OSD; what the setting does to the feed with no drone linked is not stated.
-- Our **PLAN.md** and **issue #282** say the opposite of the two sources above: "The OSD
-  is baked into the picture unless the goggles' own setting … Camera View Recording is
-  on; then the pilot still sees the OSD and the feed is clean."
+  OSD in its README; the update of 18.12 below shows why it fits off → clean.
+- Our **PLAN.md** and **issue #282** said (until 18.12) the opposite of the two sources
+  above: "The OSD is baked into the picture unless the goggles' own setting … Camera View
+  Recording is on; then the pilot still sees the OSD and the feed is clean." PLAN,
+  RECEIVER-DESIGN and AGENT_PROMPT were corrected 18.12 (update below).
 
 The two sources that state a direction (gogglecast's real-device test; the Goggles 2
 explainer) agree: **off → a clean picture**. PLAN/issue's "on → clean" is the outlier and
@@ -58,6 +59,25 @@ looks like a misreading of the READMEs. It is **not confirmed** on a specific Go
 firmware — the issue asks Goggles 3 owners to comment where the setting is and their
 firmware version, and that confirmation settles it. The one-line README instruction goes
 with the tested direction (off) and points at this issue.
+
+## Update 18.12: what CVR on and off give, and where the entry hides
+
+Our PLAN, RECEIVER-DESIGN and AGENT_PROMPT said CVR on = a clean feed. Public projects
+report the opposite, and it is **not yet checked on our goggles**:
+
+- **knpuma/goggle-3-liveview** README, "Without a linked aircraft": keep Camera View
+  Recording enabled under Settings → Camera → Advanced Camera Settings, along with OTG
+  and LiveView sharing.
+- **AeroCrafter/Goggles3-Toolkit** and **gogglecast** report: with CVR on, the stream is
+  the goggles' own screen (OSD, menus, no drone needed); with CVR off, the clean drone
+  camera.
+
+That fits knpuma's bench note: with no drone there is no drone camera, so only CVR on
+gives a picture (our reading, not a quote). Seen 18.12 on firmware 01.00.16.00: the
+**Advanced Camera Settings** entry is not in Settings → Camera while no aircraft is
+linked (the list ends at "Air Unit Storage"), so CVR can be set only with the drone on.
+Our 18.12 run (analog on the goggles' screen, or the home screen with no drone: 0
+pictures) had CVR at its default, state unknown; the check with CVR on is pending.
 
 ## 2. Can a PC switch it?
 
@@ -102,8 +122,8 @@ id, so today the menu is the only known switch.
 - Whether `dji_sdrs_agent` or any other on-device service exposes a Camera View
   Recording / OSD setting — the only public description of the agent is about the SDR
   modem's firmware and NVRAM.
-- What "keep Camera View Recording enabled" (goggle-3-liveview, bench) implies for the
-  feed's content with no drone linked.
+- What the feed holds with CVR on and no drone linked: AeroCrafter/Goggles3-Toolkit and
+  gogglecast report the goggles' own screen (update 18.12); not yet checked on our goggles.
 - Whether the `hybrid_liveview` ability flag relates to the OSD/compositing (name only,
   no public description).
 - The Goggles 2 explainer is a YouTube video about recording, not the OTG feed; it
@@ -116,7 +136,7 @@ id, so today the menu is the only known switch.
 | 1 | The menu path is consistent everywhere: Settings > Camera > Advanced Camera Settings > Camera View Recording | third-eye, gogglecast, goggle-3-liveview READMEs |
 | 2 | The overlay is drawn by the goggles into the video they send (flight data, battery, link strength, warnings) | gogglecast README |
 | 3 | It is the honest way: a goggles-side setting, no PC control, no root | PLAN / RECEIVER-DESIGN + the READMEs |
-| 4 | Direction: the two sources that state one agree **off → clean picture**; PLAN/issue's "on → clean" is the outlier, flagged for community confirmation | gogglecast README; YouTube (Goggles 2); third-eye; goggle-3-liveview |
+| 4 | Direction: the two sources that state one agree **off → clean picture**; PLAN/issue's "on → clean" was the outlier (PLAN corrected 18.12: CVR on = the goggles' own screen per AeroCrafter/Goggles3-Toolkit and gogglecast; not yet checked on our goggles) | gogglecast README; YouTube (Goggles 2); third-eye; goggle-3-liveview; AeroCrafter/Goggles3-Toolkit |
 | 5 | No public DUML switch for the setting; `dji_sdrs_agent` is documented as the SDR modem's firmware/NVRAM guardian, not an OSD switch | PLAN; RECEIVER-DESIGN; Habr deep dive |
 | 6 | A PC-side switch would need the libusb/DUML path or service mode; the OTG path carries no DUML | RECEIVER-DESIGN |
 | 7 | The handshake carries no OSD/quality field (constant body) | [goggles-liveview-bitrate.md](https://github.com/AndriiShramko/shramko-goggles-link/pull/329) (#281) |

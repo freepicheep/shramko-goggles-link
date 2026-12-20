@@ -1,0 +1,99 @@
+# The Windows program in Swift (windows-app/) and the core under it (core/): build and test on GitHub's windows-2022
+# runner, with the capture helper beside it. Nothing here has goggles: the last step only looks for them.
+# Nothing is published or released; the artifact is for a tester, by run id.
+# Swift comes from swift.org through compnerd/gha-setup-swift, pinned by the SHA of its tag's commit.
+name: windows-swift
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'windows-app/**'
+      - 'windows-native/**'
+      - 'assets/**'
+      - 'VERSION'
+      - '.github/workflows/windows-swift.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'windows-app/**'
+      - 'windows-native/**'
+      - 'assets/**'
+      - 'VERSION'
+      - '.github/workflows/windows-swift.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 90     # 41 seen, 25 of them for the window
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f  # v0.5.1
+        with:
+          source: swift.org
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - name: swift test of core/
+        shell: pwsh
+        working-directory: core
+        run: |
+          swift --version
+          swift test
+          if ($LASTEXITCODE) { throw "core: exit code $LASTEXITCODE" }
+      # Goes on after a failure: one run then tells everything that is wrong.
+      - name: swift test of windows-app/, then a release build
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        working-directory: windows-app
+        run: |
+          swift test
+          if ($LASTEXITCODE) { throw "windows-app: exit code $LASTEXITCODE" }
+          swift build -c release
+          if ($LASTEXITCODE) { throw "release build: exit code $LASTEXITCODE" }
+      # Only that it compiles: the window needs a person in front of it.
+      - name: Release build of the window (windows-app/ui/)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          swift build --package-path windows-app/ui -c release
+          if ($LASTEXITCODE) { throw "window: exit code $LASTEXITCODE" }
+      - name: The program with the capture helper, assets, and the receiver's files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out\goggles-mods | Out-Null
+          powershell -ExecutionPolicy Bypass -File windows-native\build.ps1 -Out out\sgl-capture-win.exe
+          if ($LASTEXITCODE) { throw "capture helper: exit code $LASTEXITCODE" }
+          $bin = swift build --package-path windows-app -c release --show-bin-path
+          $uibin = swift build --package-path windows-app/ui -c release --show-bin-path
+          Copy-Item "$bin\goggles-link.exe" out\
+          Copy-Item "$uibin\goggles-link-window.exe" out\
+          Get-ChildItem -Path $bin, $uibin -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName out\ -Force }
+          Copy-Item -Recurse assets out\assets
+          Copy-Item -Recurse goggles-mods\dist out\goggles-mods\dist
+          Copy-Item VERSION, LICENSE, NOTICE out\
+      - name: It starts, and finds no goggles
+        shell: pwsh
+        run: |
+          $said = & out\goggles-link.exe detect | Out-String
+          $said
+          if ($LASTEXITCODE -or $said -notmatch 'No goggles are connected') { throw "detect: exit code $LASTEXITCODE" }
+          & out\goggles-link.exe fly | Out-Null
+          if ($LASTEXITCODE -ne 2) { throw "a wrong command gave exit code $LASTEXITCODE" }
+          exit 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: goggles-link-windows-${{ github.sha }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: error

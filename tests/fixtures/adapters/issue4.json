@@ -1,9 +1,0 @@
-{
- "note": "issue #4 shape: names and sizes only; LUIDs and monitor names are made up",
- "dxgi": [
-  {"name": "NVIDIA GeForce RTX 3080", "vendor_id": 4318, "luid": [0, 70002], "dedicated_bytes": 10737418240, "flags": 0,
-   "outputs": [
-    {"name": "\\\\.\\DISPLAY1", "rect": [0, 0, 5120, 1440], "refresh_hz": 120, "primary": true, "label": "Odyssey G9 49"},
-    {"name": "\\\\.\\DISPLAY2", "rect": [5120, 0, 7040, 1080], "refresh_hz": 60, "primary": false, "label": "DELL P2422H 24"}]}
- ]
-}

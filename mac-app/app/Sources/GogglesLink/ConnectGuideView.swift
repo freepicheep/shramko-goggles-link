@@ -18,11 +18,12 @@ struct ConnectGuideView: View {
             """)),
         (String(localized: "Plug in the cable first"),
          String(localized: """
-            Use a USB-C data cable, straight from the goggles into the Mac, without a hub. \
+            Best is a USB-A to USB-C data cable with a USB-A adapter on the Mac. Through USB-C on both \
+            ends the goggles can take the Mac for a phone, and the Mac then loses them. \
             Cables that only charge do not work.
             """)),
         (String(localized: "Then switch the goggles on"),
-         String(localized: "Wait until they have started. The light on the app icon turns green.")),
+         String(localized: "Wait until they show the DJI screen. The light on the app icon must then be green.")),
         (String(localized: "Click Connect"),
          String(localized: """
             Setup takes about 20 seconds. Leave the goggles' buttons alone meanwhile. \

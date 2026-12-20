@@ -7,4 +7,4 @@ Working for someone who has never sent a pull request? Follow [AGENTS.md → Hel
 Current work plan, file ownership, device-safety rules and gates:
 [docs/wip/train-plan/00-common.md](docs/wip/train-plan/00-common.md).
 
-The macOS port handoff notes moved to [mac/HANDOFF-mac-port.md](mac/HANDOFF-mac-port.md).
+The macOS Swift app documentation lives in [mac-app/README.md](mac-app/README.md).

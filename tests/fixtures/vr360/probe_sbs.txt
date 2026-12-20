@@ -1,6 +1,0 @@
-Input #0, matroska,webm, from 'concert.mkv':
-  Duration: 00:10:00.50, start: 0.000000, bitrate: 60000 kb/s
-  Stream #0:0: Video: hevc (Main 10), yuv420p10le(tv, progressive), 8192x4096, SAR 1:1 DAR 2:1, 59.94 fps, 59.94 tbr, 1k tbn (default)
-      Side data:
-        spherical: equirectangular (0.000000/0.000000/0.000000)
-        stereo3d: side by side

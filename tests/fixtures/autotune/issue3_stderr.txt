@@ -1,5 +1,0 @@
-[h264_nvenc @ 000001a2b3c4d5e6] OpenEncodeSessionEx failed: unsupported device (2): (no details)
-[vost#0:0/h264_nvenc @ 000001a2b3c4d5e6] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.
-[vf#0:0 @ 000001a2b3c4d5e7] Error sending frames to consumers: Invalid argument
-Error while filtering: Invalid argument
-Conversion failed!

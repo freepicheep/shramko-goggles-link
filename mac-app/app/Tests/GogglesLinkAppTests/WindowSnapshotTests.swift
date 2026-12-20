@@ -23,7 +23,7 @@ struct WindowSnapshotTests {
     /// The people of this repository's own list: what the app ships.
     private static let community: Community? = {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../gui/ui/community/snapshot.json").standardizedFileURL
+            .appendingPathComponent("../../../../assets/community.json").standardizedFileURL
         return (try? Data(contentsOf: file)).flatMap(Community.parse)
     }()
 
@@ -89,6 +89,23 @@ struct WindowSnapshotTests {
         #expect(bitmap.size.width == Theme.windowWidth)
         #expect(bitmap.size.height > Self.minimumHeight)
         try save(bitmap, as: "window", appearance)
+    }
+
+    @Test("A 360° film, a website and a screen fixed in space lay out, and what can be done while they run")
+    func whatFollowsTheHeadLaysOut() throws {
+        let film = StreamSettings().with(film: "/Films/Dive with a rather long name_360.mp4")
+        for (name, settings) in [("film", film), ("web", StreamSettings().with(website: .youtube)), ("space", StreamSettings(isFixedInSpace: true))] {
+            let model = AppModel(defaults: try freshDefaults(), community: Self.community)
+            model.update(settings)
+
+            let window = try render(MainView(model: model, mostHeight: .infinity).background(Color(nsColor: .windowBackgroundColor)),
+                                    appearance: .aqua)
+            let controls = try render(HeadControls(model: model).padding(), appearance: .aqua)
+
+            #expect(window.size.width == Theme.windowWidth && controls.size.width < Theme.windowWidth)
+            try save(window, as: name, .aqua)
+            try save(controls, as: "\(name)-controls", .aqua)
+        }
     }
 
     @Test("The second tab lays out", arguments: [NSAppearance.Name.aqua, NSAppearance.Name.darkAqua])

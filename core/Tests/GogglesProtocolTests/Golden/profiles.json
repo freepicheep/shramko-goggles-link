@@ -1,0 +1,840 @@
+{
+ "ids": [
+  {
+   "code": null,
+   "id": null
+  },
+  {
+   "code": null,
+   "id": ""
+  },
+  {
+   "code": "zv902",
+   "id": "e3t_zv902"
+  },
+  {
+   "code": "zv901",
+   "id": "E3T ZV901"
+  },
+  {
+   "code": "zv900",
+   "id": "zv900"
+  },
+  {
+   "code": "zv300",
+   "id": "zv300x"
+  },
+  {
+   "code": null,
+   "id": "zv902 zv901"
+  },
+  {
+   "code": null,
+   "id": "zv903"
+  },
+  {
+   "code": null,
+   "id": "wm902"
+  }
+ ],
+ "interfaces": [
+  [
+   224,
+   1,
+   3,
+   "rndis"
+  ],
+  [
+   2,
+   2,
+   255,
+   "rndis"
+  ],
+  [
+   239,
+   4,
+   1,
+   "rndis"
+  ],
+  [
+   8,
+   6,
+   80,
+   "storage"
+  ],
+  [
+   255,
+   66,
+   1,
+   "adb"
+  ],
+  [
+   255,
+   66,
+   2,
+   "bulk"
+  ],
+  [
+   2,
+   2,
+   1,
+   "serial"
+  ],
+  [
+   10,
+   0,
+   0,
+   "serial"
+  ],
+  [
+   255,
+   255,
+   0,
+   "bulk"
+  ],
+  [
+   255,
+   84,
+   0,
+   "bulk"
+  ]
+ ],
+ "profiles": {
+  "zv300": {
+   "name": "DJI Goggles N3",
+   "service_mode": false,
+   "why": "Goggles N3 is not supported; the research is here: https://github.com/AndriiShramko/shramko-goggles-link/issues/7"
+  },
+  "zv900": {
+   "name": "DJI Goggles 2",
+   "service_mode": false,
+   "why": "the Windows program has an experimental path for it; progress: https://github.com/AndriiShramko/shramko-goggles-link/discussions/18"
+  },
+  "zv901": {
+   "name": "DJI Goggles Integra",
+   "service_mode": false,
+   "why": "the Windows program has an experimental path for it; progress: https://github.com/AndriiShramko/shramko-goggles-link/discussions/18"
+  },
+  "zv902": {
+   "name": "DJI Goggles 3",
+   "service_mode": true,
+   "why": ""
+  }
+ },
+ "usb": [
+  {
+   "name": null,
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {}
+  },
+  {
+   "name": null,
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": null,
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": null,
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": null,
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "Goggles3-753XN9N702FSPF",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "Goggles3-753XN9N702FSPF",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles3-753XN9N702FSPF",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "Goggles3-753XN9N702FSPF",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles3-753XN9N702FSPF",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "goggles 3",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "goggles 3",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "goggles 3",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "goggles 3",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "goggles 3",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "DJI_Goggles_3-x",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "DJI_Goggles_3-x",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "DJI_Goggles_3-x",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "DJI_Goggles_3-x",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "DJI_Goggles_3-x",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "Goggles30-1",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "Goggles30-1",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles30-1",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "Goggles30-1",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles30-1",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "Goggles2-1",
+   "result": [
+    "zv900",
+    "not_zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "Goggles2-1",
+   "result": [
+    "zv900",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles2-1",
+   "result": [
+    "zv900",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "Goggles2-1",
+   "result": [
+    "zv900",
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles2-1",
+   "result": [
+    "zv900",
+    "not_zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "e3t-1",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "e3t-1",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "e3t-1",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "e3t-1",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "e3t-1",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "Integra-1",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "Integra-1",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Integra-1",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "Integra-1",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Integra-1",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "Goggles N3-1",
+   "result": [
+    "zv300",
+    "not_zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "Goggles N3-1",
+   "result": [
+    "zv300",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles N3-1",
+   "result": [
+    "zv300",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "Goggles N3-1",
+   "result": [
+    "zv300",
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "Goggles N3-1",
+   "result": [
+    "zv300",
+    "not_zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "goggles30goggles3-1",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "goggles30goggles3-1",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "goggles30goggles3-1",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "goggles30goggles3-1",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "goggles30goggles3-1",
+   "result": [
+    "zv902",
+    "zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "x-goggles3",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "x-goggles3",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "x-goggles3",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "x-goggles3",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "x-goggles3",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "DJI Goggles Integra",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "DJI Goggles Integra",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "DJI Goggles Integra",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "DJI Goggles Integra",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "DJI Goggles Integra",
+   "result": [
+    "zv901",
+    "not_zv902"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  },
+  {
+   "name": "goggles20",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {}
+  },
+  {
+   "name": "goggles20",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "0": "rndis",
+    "2": "storage"
+   }
+  },
+  {
+   "name": "goggles20",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "0": "serial",
+    "2": "adb"
+   }
+  },
+  {
+   "name": "goggles20",
+   "result": [
+    null,
+    "not_zv902"
+   ],
+   "tags": {
+    "2": "storage"
+   }
+  },
+  {
+   "name": "goggles20",
+   "result": [
+    null,
+    "unknown"
+   ],
+   "tags": {
+    "3": "bulk",
+    "4": "bulk"
+   }
+  }
+ ]
+}

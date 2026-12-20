@@ -22,7 +22,7 @@ Het programma gebruikt de eigen servicemodus van de goggles en plaatst er een kl
 
 > **Status (v1.3.2):** de werking is **op echte DJI Goggles 3 bevestigd** — de pc-monitor verschijnt via USB in de goggles met ~100 fps, 1080p en headtracking op 100 Hz. De **DJI Goggles Integra** wordt sinds versie 1.6.1 ondersteund (alleen beeld, geen headtracking); de **Goggles 2** is **experimenteel**. Vereist alleen **Windows 10/11 64-bit**: elke grafische kaart (NVIDIA, AMD of Intel codeert met hardwareversnelling; anders doet de processor het) en **geen DJI-software**. De download is één bestand met de versie in de naam: `ShramkoGogglesLink-Setup-1.3.1.exe`. Meer informatie staat in [docs/STATUS.md](../../docs/STATUS.md).
 
-> **🍎 macOS (onofficiële port):** er is nu ook een macOS-versie. Die toont je Mac-scherm in DJI Goggles 3 met Apple's hardware-encoder, op ~100 fps / 1080p met headtracking. Installatie en gebruik staan in **[mac/README.md](../../mac/README.md)**. Getest op Apple Silicon (M1 Pro), macOS 15+ en Goggles 3 met firmware 01.00.1600.
+> **🍎 macOS (onofficiële port):** er is nu ook een macOS-versie. Die toont je Mac-scherm in DJI Goggles 3 met Apple's hardware-encoder, op ~100 fps / 1080p met headtracking. Installatie en gebruik staan in **[mac/README.md](../../mac-app/README.md)**. Getest op Apple Silicon (M1 Pro), macOS 15+ en Goggles 3 met firmware 01.00.1600.
 
 ---
 

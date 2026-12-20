@@ -1,0 +1,115 @@
+{
+ "contract": 1,
+ "firmwares": [
+  {
+   "incremental": "38460",
+   "name": "01.00.1600",
+   "versions": [
+    {
+     "adb_version": "37.0.3-16887417",
+     "colour": true,
+     "entry": {
+      "kind": "swift",
+      "path": "analog-v0.6.1-alpha/v0.6.1-alpha/analog-package.json",
+      "protocol": "menu-cli/1"
+     },
+     "features": [
+      "ours",
+      "session",
+      "pause",
+      "resume"
+     ],
+     "headline": "ANALOG in the goggles' Select Aircraft menu (Swift native, Pause/Resume + Screen Cast)",
+     "limits": [
+      "Only DJI Goggles 3 on firmware 01.00.1600.",
+      "Permanent starts at every power-on of the goggles, until you remove it or turn its start off.",
+      "While it runs, SELinux on the goggles is permissive: Temporary until power-off, Permanent at every power-on.",
+      "A Permanent started again with Resume ends when adb restarts on the goggles or their USB layout changes; the next power-on starts it again.",
+      "Videos you record in analog mode get their timing fixed in place on the goggles' SD card.",
+      "Screen Cast and LiveView stay off until you turn them on; with them on the goggles switch to tinkerglass' USB mode at the next power-on."
+     ],
+     "min_ggl_version": "1.8.0",
+     "modes": [
+      "temporary",
+      "permanent"
+     ],
+     "notes_url": "https://github.com/freepicheep/shramko-analog-fpv-link/releases/tag/v0.6.1-alpha",
+     "status": "recommended",
+     "status_text": "Swift native package (no Python required). Temporary: ANALOG in Select Aircraft until power-off. Permanent: stays after power-on; Pause gives DJI's screen and O4 back until Resume or next power-on.",
+     "version": "v0.6.1-alpha",
+     "writes": [
+      "/cache/upgrade_test/",
+      "/data/local/tmp/natartos_watchdog.state",
+      "/data/shramko-analog/",
+      "/data/tinkerglass/",
+      "/data/vendor/tinkerglass/",
+      "/mnt/media_rw/sdcard0/DCIM/",
+      "/vendor/tinkerglass/"
+     ],
+     "zip_sha256": "79b6abc1bfa63733e1bb61cc9320b7b7afd088a88a09c3f4d0825451f4f7cd32",
+     "zip_size": 1797453,
+     "zip_url": "https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/v0.6.1-alpha/analog-v0.6.1-alpha.zip"
+    }
+   ]
+  }
+ ],
+ "models": [
+  {
+   "firmwares": [
+    {
+     "incremental": "29024",
+     "name": "01.00.0900",
+     "versions": [
+      {
+       "adb_version": "37.0.3-16887417",
+       "colour": true,
+       "entry": {
+        "kind": "swift",
+        "path": "analog-v0.6.1-alpha/v0.6.1-alpha/analog-package.json",
+        "protocol": "menu-cli/1"
+       },
+       "features": [
+        "session",
+        "pause",
+        "resume"
+       ],
+       "headline": "Experimental: ANALOG on DJI Goggles N3 until power-off (Swift native)",
+       "limits": [
+        "Only DJI Goggles N3 on firmware 01.00.0900, with root adb already open.",
+        "No Permanent: nobody has reported a start at power-on working on 01.00.0900.",
+        "The files stay in /data/local/tmp on the goggles until End removes them."
+       ],
+       "min_ggl_version": "1.8.0",
+       "modes": [
+        "temporary"
+       ],
+       "notes_url": "https://github.com/freepicheep/shramko-analog-fpv-link/releases/tag/v0.6.1-alpha",
+       "status": "test",
+       "status_text": "Try only: ANALOG until you switch the goggles off; End takes it off, Pause gives DJI's screen and O4 back until Resume.",
+       "tested_live": false,
+       "version": "v0.6.1-alpha",
+       "writes": [
+        "/data/local/tmp/die_probe",
+        "/data/local/tmp/o/",
+        "/data/local/tmp/odji/",
+        "/data/local/tmp/s2_sdr_daemon",
+        "/data/local/tmp/s2_usb3_ctl",
+        "/mnt/media_rw/emulated/DCIM/",
+        "/mnt/media_rw/sdcard0/DCIM/"
+       ],
+       "zip_sha256": "79b6abc1bfa63733e1bb61cc9320b7b7afd088a88a09c3f4d0825451f4f7cd32",
+       "zip_size": 1797453,
+       "zip_url": "https://github.com/freepicheep/shramko-analog-fpv-link/releases/download/v0.6.1-alpha/analog-v0.6.1-alpha.zip"
+      }
+     ]
+    }
+   ],
+   "name": "DJI Goggles N3",
+   "needs": "root-adb",
+   "product": "e3t_zv300"
+  }
+ ],
+ "published": "2026-12-20T11:08:18Z",
+ "serial": 9,
+ "type": "shramko-analog-channel"
+}

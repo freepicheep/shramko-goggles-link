@@ -76,3 +76,68 @@ public enum PictureHold: Equatable, Sendable {
         return hasPicture ? .last : .nothing
     }
 }
+
+/// Enforces a minimum interval (`1 / fps`) between consecutive frames handed to the encoder.
+///
+/// The Goggles 3 OLED VOP scans out at a fixed 100.00 Hz with a small buffer pool; feeding even
+/// 101–104 fps (from a 120 Hz ProMotion display or an uncoordinated repeat timer) fills that pool,
+/// triggers `dispout: push_frame vop#0: -1001`, and causes `decode queue overflow` freezes.
+public struct FramePacer: Equatable, Sendable {
+    public enum Action: Equatable, Sendable {
+        /// Send the latest captured picture now, and arm the pace timer for `nextDelay` seconds.
+        case sendLatest(nextDelay: Double)
+        /// Send a blank black picture now, and arm the pace timer for `nextDelay` seconds.
+        case sendBlack(nextDelay: Double)
+        /// Do not send now; arm the pace timer for `nextDelay` seconds.
+        case wait(nextDelay: Double)
+    }
+
+    public let period: Double
+    public private(set) var lastSentAt: Double?
+    public private(set) var hasFresh = false
+
+    public init(fps: Int) {
+        self.period = 1.0 / Double(max(fps, 1))
+    }
+
+    /// A fresh picture just arrived from ScreenCaptureKit at `now` (monotonic seconds).
+    public mutating func arrived(at now: Double) -> Action {
+        hasFresh = true
+        if let last = lastSentAt {
+            let remaining = (last + period) - now
+            if remaining > 0 {
+                return .wait(nextDelay: remaining)
+            }
+        }
+        lastSentAt = now
+        hasFresh = false
+        return .sendLatest(nextDelay: period)
+    }
+
+    /// The pace timer fired at `now` (monotonic seconds).
+    public mutating func tick(at now: Double, isWindowAway: Bool, secondsWithoutNew: Double,
+                              hasPicture: Bool) -> Action {
+        if let last = lastSentAt {
+            let remaining = (last + period) - now
+            if remaining > 0 {
+                return .wait(nextDelay: remaining)
+            }
+        }
+        if hasFresh, hasPicture {
+            lastSentAt = now
+            hasFresh = false
+            return .sendLatest(nextDelay: period)
+        }
+        switch PictureHold.next(isWindowAway: isWindowAway, secondsWithoutNew: secondsWithoutNew,
+                                hasPicture: hasPicture) {
+        case .last:
+            lastSentAt = now
+            return .sendLatest(nextDelay: period)
+        case .black:
+            lastSentAt = now
+            return .sendBlack(nextDelay: period)
+        case .nothing:
+            return .wait(nextDelay: period)
+        }
+    }
+}

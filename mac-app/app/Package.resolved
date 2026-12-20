@@ -1,0 +1,15 @@
+{
+  "originHash" : "0703aedd83cc97db5f9853c048b7553cce09fa108b3b156b2abe70fc9cb136b9",
+  "pins" : [
+    {
+      "identity" : "shramko-analog-fpv-link",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/freepicheep/shramko-analog-fpv-link.git",
+      "state" : {
+        "branch" : "swift-port",
+        "revision" : "24268226cc4a21897aed1d7dc782fd4e03d5b8f8"
+      }
+    }
+  ],
+  "version" : 3
+}

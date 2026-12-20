@@ -24,8 +24,8 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     private let showsFrameRate: Bool
     private let windowID: UInt32?
     // Touched on `queue` only:
+    private var pacer: FramePacer
     private var latest: CVPixelBuffer?
-    private var gotNewPicture = false
     private var sentThisSecond = 0
     private var sentLastSecond = 0
     private var secondBegan = CMTime.zero
@@ -42,6 +42,7 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         self.encoder = encoder
         self.framesPerSecond = options.framesPerSecond
         self.showsFrameRate = options.showsFrameRate
+        self.pacer = FramePacer(fps: options.framesPerSecond)
         if case .window(let id) = options.target {
             self.windowID = id
         } else {
@@ -63,17 +64,19 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         if let windowID {
             startWatching(windowID)
         }
-        startRepeating()
+        queue.async { [self] in
+            if timer == nil { armPaceTimer(after: pacer.period) }
+        }
     }
 
     // MARK: - ScreenCaptureKit
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, sample.isValid, let picture = sample.imageBuffer else { return }
+        let time = Self.now()
         latest = picture
-        gotNewPicture = true
-        lastNewAt = Self.now()
-        send(picture, stamped: showsFrameRate)
+        lastNewAt = time
+        apply(pacer.arrived(at: CMTimeGetSeconds(time)))
     }
 
     private func send(_ picture: CVPixelBuffer, stamped: Bool) {
@@ -116,26 +119,37 @@ final class ScreenSource: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 
     // MARK: - Steady rate
 
-    private func startRepeating() {
-        let timer = DispatchSource.makeTimerSource(queue: queue)
-        let period = 1.0 / Double(framesPerSecond)
-        timer.schedule(deadline: .now() + period, repeating: period, leeway: .milliseconds(1))
-        timer.setEventHandler { [weak self] in self?.repeatIfStill() }
-        timer.resume()
-        self.timer = timer
+    private func armPaceTimer(after delay: Double) {
+        let timer: DispatchSourceTimer
+        if let existing = self.timer {
+            timer = existing
+        } else {
+            let created = DispatchSource.makeTimerSource(queue: queue)
+            created.setEventHandler { [weak self] in self?.paceTick() }
+            created.resume()
+            self.timer = created
+            timer = created
+        }
+        timer.schedule(deadline: .now() + max(delay, 0.0001), repeating: .never, leeway: .microseconds(200))
     }
 
-    private func repeatIfStill() {
-        defer { gotNewPicture = false }
-        guard !gotNewPicture else { return }
-        let silence = CMTimeGetSeconds(Self.now() - lastNewAt)
-        switch PictureHold.next(isWindowAway: isWindowAway, secondsWithoutNew: silence, hasPicture: latest != nil) {
-        case .last:
+    private func paceTick() {
+        let time = Self.now()
+        let silence = CMTimeGetSeconds(time - lastNewAt)
+        apply(pacer.tick(at: CMTimeGetSeconds(time), isWindowAway: isWindowAway,
+                         secondsWithoutNew: silence, hasPicture: latest != nil))
+    }
+
+    private func apply(_ action: FramePacer.Action) {
+        switch action {
+        case .sendLatest(let delay):
+            armPaceTimer(after: delay)
             if let latest { send(latest, stamped: showsFrameRate) }
-        case .black:
+        case .sendBlack(let delay):
+            armPaceTimer(after: delay)
             if let black { send(black, stamped: false) }
-        case .nothing:
-            break
+        case .wait(let delay):
+            armPaceTimer(after: delay)
         }
     }
 

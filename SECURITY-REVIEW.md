@@ -34,7 +34,7 @@ document writes the whole gate down in one place, including the two **separated*
 
 Runs on every push and pull request through [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 (Gate **G6**, [`scripts/scan_injection.py`](scripts/scan_injection.py), driven by
-[`scripts/gates.py`](scripts/gates.py)):
+[`scripts/check_swift_boundaries.py`](scripts/check_swift_boundaries.py)):
 
 - Isolated runner, **no repository secrets**, read-only token (`permissions: contents: read`).
   Fork PRs use the `pull_request` trigger (never `pull_request_target`), so contributor code

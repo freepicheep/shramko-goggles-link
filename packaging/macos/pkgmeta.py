@@ -17,12 +17,12 @@ SHA_RE = re.compile(r'[0-9a-f]{64}')
 
 
 def core_version(root=ROOT):
-    """``__version__`` of shramko_goggles_link.py, read as text."""
-    with open(os.path.join(root, 'shramko_goggles_link.py'), encoding='utf-8') as f:
-        m = re.search(r"^__version__ = '([^']*)'", f.read(), re.M)
-    if not m or not VERSION_RE.fullmatch(m.group(1)):
-        raise ValueError('no <major>.<minor>.<patch> __version__ in shramko_goggles_link.py')
-    return m.group(1)
+    """Version from the repository root VERSION file."""
+    with open(os.path.join(root, 'VERSION'), encoding='utf-8') as f:
+        text = f.read().strip()
+    if not VERSION_RE.fullmatch(text):
+        raise ValueError('no <major>.<minor>.<patch> version in VERSION')
+    return text
 
 
 def package_name(version, arch):

@@ -15,6 +15,8 @@ extension AppModel {
                             settings: settings)
     }
 
+    var filmName: String { (settings.film as NSString).lastPathComponent }
+
     /// Centres the shown part on this point of the screen (in screen pixels).
     func moveShownPart(toX x: Double, y: Double) {
         let pan = pictureFrame.pan(forCentreAtX: x, y: y)
@@ -41,6 +43,10 @@ struct GogglesPreview: View {
                 Color.black
                 if model.settings.source == .test {
                     TestCard()
+                } else if model.settings.source == .film {
+                    FilmCard(symbol: "pano", name: model.filmName)
+                } else if model.settings.source == .web {
+                    FilmCard(symbol: "globe", name: model.settings.website.label)
                 } else {
                     ShownPart(frame: frame, box: size)
                         .frame(width: size.width, height: size.height)
@@ -65,6 +71,15 @@ struct GogglesPreview: View {
     private func summary(_ frame: PictureFrame) -> String {
         guard model.settings.source != .test else {
             return String(localized: "A moving test picture – needs no permission, good for a first try.")
+        }
+        guard model.settings.source != .film else {
+            return String(localized: "Turn your head to look around in the film. The sound plays on the Mac.")
+        }
+        guard model.settings.source != .web else {
+            return String(localized: "Opens a window with the website. Play a 360° film there and turn your head. Leave the window uncovered.")
+        }
+        guard !model.settings.isFixedInSpace else {
+            return String(localized: "The screen hangs in space: it stays where it is when you turn your head.")
         }
         let shown = "\(Int(frame.visible.width.rounded())) × \(Int(frame.visible.height.rounded()))"
         let whole = "\(Int(frame.screen.width)) × \(Int(frame.screen.height))"
@@ -166,6 +181,33 @@ private struct ScreenMap: View {
             .accessibilityElement()
             .accessibilityLabel("Framing preview")
             .help("Click or drag to move the part that is shown")
+    }
+}
+
+extension StreamSettings.Website {
+    var label: String {
+        switch self {
+        case .youtube: "YouTube"
+        case .deovr: "DeoVR"
+        case .simulator: String(localized: "FPV simulator")
+        }
+    }
+}
+
+/// What stands in the picture while the source is a film or a website.
+private struct FilmCard: View {
+    let symbol: String
+    let name: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 40, weight: .light))
+            Text(name).font(.callout).lineLimit(1).truncationMode(.middle)
+        }
+        .foregroundStyle(.white.opacity(0.85))
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -1,0 +1,431 @@
+[
+ {
+  "text": "",
+  "limit": "",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "",
+  "limit": "50",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "",
+  "limit": "x",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z 45000 cpu\n",
+  "limit": "",
+  "result": {
+   "temp_c": 45.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "ok",
+   "why": "45.0 C (warn 60, stop 70), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 45000 cpu\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 45.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "ok",
+   "why": "45.0 C (warn 50, stop 50), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 45000 cpu\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 45.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "ok",
+   "why": "45.0 C (warn 60, stop 70), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 45 cpu\nTZ /z 61000 cpu\n",
+  "limit": "",
+  "result": {
+   "temp_c": 61.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "warn",
+   "why": "61.0 C (warn 60, stop 70), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 45 cpu\nTZ /z 61000 cpu\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 61.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "61.0 C (warn 50, stop 50), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 45 cpu\nTZ /z 61000 cpu\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 61.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "warn",
+   "why": "61.0 C (warn 60, stop 70), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 70000 cpu\n",
+  "limit": "",
+  "result": {
+   "temp_c": 70.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "70.0 C (warn 60, stop 70), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 70000 cpu\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 70.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "70.0 C (warn 50, stop 50), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 70000 cpu\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 70.0,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "70.0 C (warn 60, stop 70), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 999999 cpu\n",
+  "limit": "",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z 999999 cpu\n",
+  "limit": "50",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z 999999 cpu\n",
+  "limit": "x",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z x cpu\n",
+  "limit": "",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z x cpu\n",
+  "limit": "50",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z x cpu\n",
+  "limit": "x",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z 59999 cpu\nTRIP 55000\nTRIP 1000\nTRIP\n",
+  "limit": "",
+  "result": {
+   "temp_c": 59.999,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "60.0 C (warn 55, stop 55), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 59999 cpu\nTRIP 55000\nTRIP 1000\nTRIP\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 59.999,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "60.0 C (warn 50, stop 50), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 59999 cpu\nTRIP 55000\nTRIP 1000\nTRIP\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 59.999,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "60.0 C (warn 55, stop 55), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p Battery 15\nFilesystem 1K-blocks Used Available Use% Mounted on\n/dev/x 300 250 50 83% /vendor\n",
+  "limit": "",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 15,
+   "free_vendor_kb": 50,
+   "state": "warn",
+   "why": "40.5 C (warn 60, stop 70), battery 15 %"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p Battery 15\nFilesystem 1K-blocks Used Available Use% Mounted on\n/dev/x 300 250 50 83% /vendor\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 15,
+   "free_vendor_kb": 50,
+   "state": "warn",
+   "why": "40.5 C (warn 50, stop 50), battery 15 %"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p Battery 15\nFilesystem 1K-blocks Used Available Use% Mounted on\n/dev/x 300 250 50 83% /vendor\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 15,
+   "free_vendor_kb": 50,
+   "state": "warn",
+   "why": "40.5 C (warn 60, stop 70), battery 15 %"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p battery 7\n",
+  "limit": "",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 7,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "40.5 C (warn 60, stop 70), battery 7 %"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p battery 7\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 7,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "40.5 C (warn 50, stop 50), battery 7 %"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p battery 7\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 7,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "40.5 C (warn 60, stop 70), battery 7 %"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p USB 3\nPS /p Battery 101\nPS /q Battery 80\n",
+  "limit": "",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 80,
+   "free_vendor_kb": null,
+   "state": "ok",
+   "why": "40.5 C (warn 60, stop 70)"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p USB 3\nPS /p Battery 101\nPS /q Battery 80\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 80,
+   "free_vendor_kb": null,
+   "state": "ok",
+   "why": "40.5 C (warn 50, stop 50)"
+  }
+ },
+ {
+  "text": "TZ /z 40500 cpu\nPS /p USB 3\nPS /p Battery 101\nPS /q Battery 80\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 40.5,
+   "battery_pct": 80,
+   "free_vendor_kb": null,
+   "state": "ok",
+   "why": "40.5 C (warn 60, stop 70)"
+  }
+ },
+ {
+  "text": "TZ /z 61000 cpu\nPS /p Battery 10\n",
+  "limit": "",
+  "result": {
+   "temp_c": 61.0,
+   "battery_pct": 10,
+   "free_vendor_kb": null,
+   "state": "warn",
+   "why": "61.0 C (warn 60, stop 70), battery 10 %"
+  }
+ },
+ {
+  "text": "TZ /z 61000 cpu\nPS /p Battery 10\n",
+  "limit": "50",
+  "result": {
+   "temp_c": 61.0,
+   "battery_pct": 10,
+   "free_vendor_kb": null,
+   "state": "stop",
+   "why": "61.0 C (warn 50, stop 50), battery 10 %"
+  }
+ },
+ {
+  "text": "TZ /z 61000 cpu\nPS /p Battery 10\n",
+  "limit": "x",
+  "result": {
+   "temp_c": 61.0,
+   "battery_pct": 10,
+   "free_vendor_kb": null,
+   "state": "warn",
+   "why": "61.0 C (warn 60, stop 70), battery 10 %"
+  }
+ },
+ {
+  "text": "adb timed out after 2 s",
+  "limit": "",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "adb timed out after 2 s",
+  "limit": "50",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "adb timed out after 2 s",
+  "limit": "x",
+  "result": {
+   "temp_c": null,
+   "battery_pct": null,
+   "free_vendor_kb": null,
+   "state": "unknown",
+   "why": "no readable temperature in /sys/class/thermal/thermal_zone*/temp"
+  }
+ },
+ {
+  "text": "TZ /z -5000 cpu\nFilesystem 1K-blocks Used Available Use% Mounted on\n/dev/x 300 250 50 83% /vendor\n",
+  "limit": "",
+  "result": {
+   "temp_c": -5.0,
+   "battery_pct": null,
+   "free_vendor_kb": 50,
+   "state": "ok",
+   "why": "-5.0 C (warn 60, stop 70), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z -5000 cpu\nFilesystem 1K-blocks Used Available Use% Mounted on\n/dev/x 300 250 50 83% /vendor\n",
+  "limit": "50",
+  "result": {
+   "temp_c": -5.0,
+   "battery_pct": null,
+   "free_vendor_kb": 50,
+   "state": "ok",
+   "why": "-5.0 C (warn 50, stop 50), battery not readable"
+  }
+ },
+ {
+  "text": "TZ /z -5000 cpu\nFilesystem 1K-blocks Used Available Use% Mounted on\n/dev/x 300 250 50 83% /vendor\n",
+  "limit": "x",
+  "result": {
+   "temp_c": -5.0,
+   "battery_pct": null,
+   "free_vendor_kb": 50,
+   "state": "ok",
+   "why": "-5.0 C (warn 60, stop 70), battery not readable"
+  }
+ }
+]
