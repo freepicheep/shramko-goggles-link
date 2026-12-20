@@ -25,9 +25,10 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
         var show: @Sendable (CVPixelBuffer) -> Void
         var fail: @Sendable (SourceFailure) -> Void
         var stream: SCStream?
+        var paceTimer: DispatchSourceTimer?
         var timers: [DispatchSourceTimer] = []
+        var pacer: FramePacer
         var latest: CVPixelBuffer?
-        var gotNewPicture = false
         var sentThisSecond = 0, sentLastSecond = 0
         var secondBegan = CMTime.zero, lastNewAt = Picture.now()
         var isWindowAway = false, windowMisses = 0
@@ -57,7 +58,7 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
                fail: @escaping @Sendable (SourceFailure) -> Void) {
         queue.async { [self] in
             end()
-            running = Running(fps: fps, show: show, fail: fail)
+            running = Running(fps: fps, show: show, fail: fail, pacer: FramePacer(fps: fps))
             let run = run
             Task {
                 do {
@@ -77,6 +78,7 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
 
     private func end() {
         run += 1
+        running?.paceTimer?.cancel()
         running?.timers.forEach { $0.cancel() }
         running?.stream?.stopCapture { _ in }
         running = nil
@@ -91,8 +93,9 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
     private func began(_ stream: SCStream, _ which: Int) {
         guard which == run, let fps = running?.fps else { return stream.stopCapture { _ in } }
         running?.stream = stream
-        let period = 1 / Double(fps)
-        repeating(every: period, after: period, on: queue) { [weak self] in self?.repeatIfStill() }
+        if running?.paceTimer == nil {
+            armPaceTimer(after: 1 / Double(fps))
+        }
         guard case .window(let id) = target else { return }
         repeating(every: Self.windowPoll, after: 0, on: DispatchQueue(label: "org.shramko.goggleslink.engine.window", qos: .utility)) {
             [weak self] in
@@ -111,19 +114,41 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
         running?.timers.append(timer)
     }
 
-    private func repeatIfStill() {
-        guard let now = running else { return }
-        running?.gotNewPicture = false
-        guard !now.gotNewPicture else { return }
-        switch PictureHold.next(isWindowAway: now.isWindowAway,
-                                secondsWithoutNew: CMTimeGetSeconds(Picture.now() - now.lastNewAt),
-                                hasPicture: now.latest != nil) {
-        case .last:
-            if let latest = now.latest { send(latest, stamped: showsFrameRate) }
-        case .black:
+    private func armPaceTimer(after delay: Double) {
+        guard running != nil else { return }
+        let timer: DispatchSourceTimer
+        if let existing = running?.paceTimer {
+            timer = existing
+        } else {
+            let created = DispatchSource.makeTimerSource(queue: queue)
+            created.setEventHandler { [weak self] in self?.paceTick() }
+            created.resume()
+            running?.paceTimer = created
+            timer = created
+        }
+        timer.schedule(deadline: .now() + max(delay, 0.0001), repeating: .never, leeway: .microseconds(200))
+    }
+
+    private func paceTick() {
+        guard var now = running else { return }
+        let time = Picture.now()
+        let action = now.pacer.tick(at: CMTimeGetSeconds(time), isWindowAway: now.isWindowAway,
+                                    secondsWithoutNew: CMTimeGetSeconds(time - now.lastNewAt),
+                                    hasPicture: now.latest != nil)
+        running = now
+        apply(action)
+    }
+
+    private func apply(_ action: FramePacer.Action) {
+        switch action {
+        case .sendLatest(let delay):
+            armPaceTimer(after: delay)
+            if let latest = running?.latest { send(latest, stamped: showsFrameRate) }
+        case .sendBlack(let delay):
+            armPaceTimer(after: delay)
             if let black { send(black, stamped: false) }
-        case .nothing:
-            break
+        case .wait(let delay):
+            armPaceTimer(after: delay)
         }
     }
 
@@ -154,12 +179,14 @@ final class ScreenFeed: NSObject, PictureFeed, SCStreamOutput, SCStreamDelegate,
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         // Called on `queue`. One of an earlier start may still come.
-        guard type == .screen, sample.isValid, let picture = sample.imageBuffer, running != nil,
-              running?.stream == nil || running?.stream === stream else { return }
-        running?.latest = picture
-        running?.gotNewPicture = true
-        running?.lastNewAt = Picture.now()
-        send(picture, stamped: showsFrameRate)
+        guard type == .screen, sample.isValid, let picture = sample.imageBuffer, var now = running,
+              now.stream == nil || now.stream === stream else { return }
+        let time = Picture.now()
+        now.latest = picture
+        now.lastNewAt = time
+        let action = now.pacer.arrived(at: CMTimeGetSeconds(time))
+        running = now
+        apply(action)
     }
 
     func stream(_ stream: SCStream, didStopWithError error: any Error) {

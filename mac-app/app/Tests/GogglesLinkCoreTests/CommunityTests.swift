@@ -186,6 +186,69 @@ struct OneWindowTests {
         #expect(PictureHold.next(isWindowAway: false, secondsWithoutNew: 1.1, hasPicture: false) == .nothing)
     }
 
+    @Test("FramePacer never exceeds target fps or double-sends on 120 Hz or jittery input")
+    func framePacerNeverExceedsTargetRate() {
+        var pacer = FramePacer(fps: 100)
+        // First arrival sends immediately.
+        #expect(pacer.arrived(at: 10.000) == .sendLatest(nextDelay: 0.010))
+
+        // 120 Hz ProMotion arrival 8.33 ms later must wait instead of double-sending.
+        if case .wait(let delay) = pacer.arrived(at: 10.00833) {
+            #expect(abs(delay - 0.00167) < 0.0001)
+        } else {
+            Issue.record("expected wait for early 120 Hz frame")
+        }
+
+        // Early timer wakeup (0.1 ms early) still waits.
+        if case .wait(let delay) = pacer.tick(at: 10.0099, isWindowAway: false, secondsWithoutNew: 0.0016, hasPicture: true) {
+            #expect(abs(delay - 0.0001) < 0.00005)
+        } else {
+            Issue.record("expected wait on early timer wakeup")
+        }
+
+        // On-time tick sends the buffered fresh frame.
+        #expect(pacer.tick(at: 10.0101, isWindowAway: false, secondsWithoutNew: 0.0018, hasPicture: true)
+            == .sendLatest(nextDelay: 0.010))
+
+        // Arrival 1 ms after a tick repeat must wait 9 ms instead of bursting.
+        if case .wait(let delay) = pacer.arrived(at: 10.0111) {
+            #expect(abs(delay - 0.009) < 0.0001)
+        } else {
+            Issue.record("expected wait after tick")
+        }
+
+        // Simulate 1 second of 120 Hz arrivals + ticks: strictly <= 100 frames and every gap >= 10 ms.
+        var sim = FramePacer(fps: 100)
+        var sentTimes: [Double] = []
+        var nextTick = 0.010
+        var nextCapture = 0.0
+        var lastCapture = 0.0
+        for _ in 0..<400 {
+            let now = min(nextCapture, nextTick)
+            if now >= 1.0 { break }
+            let action: FramePacer.Action
+            if nextCapture <= nextTick {
+                lastCapture = now
+                action = sim.arrived(at: now)
+                nextCapture += 1.0 / 120.0
+            } else {
+                action = sim.tick(at: now, isWindowAway: false, secondsWithoutNew: now - lastCapture, hasPicture: true)
+            }
+            switch action {
+            case .sendLatest(let delay), .sendBlack(let delay):
+                sentTimes.append(now)
+                nextTick = now + delay
+            case .wait(let delay):
+                nextTick = now + delay
+            }
+        }
+        #expect(sentTimes.count <= 100)
+        #expect(sentTimes.count >= 99)
+        for pair in zip(sentTimes, sentTimes.dropFirst()) {
+            #expect(pair.1 - pair.0 >= 0.010 - 1e-9)
+        }
+    }
+
     @Test("One window is encoded by the app itself, so no other encoder is asked for")
     func noOtherEncoderForAWindow() {
         let settings = StreamSettings(encoder: .x264)
