@@ -32,7 +32,9 @@ let package = Package(
         // Bytes in, values out: DUML, the Eyepiece protocol, the device table; and the Stop signal.
         .target(name: "GogglesProtocol"),
         // Find the goggles, read who they are, switch service mode on. Talks through `BulkLink`.
-        .target(name: "GogglesUSB", dependencies: ["GogglesProtocol", "CWindowsUSB"]),
+        .target(name: "GogglesUSB", dependencies: ["GogglesProtocol", "CWindowsUSB", "CLinuxUSB"]),
+        // Dynamic libusb-1.0 loader on Linux. Empty stubs on every other system.
+        .target(name: "CLinuxUSB", linkerSettings: [.linkedLibrary("dl", .when(platforms: [.linux]))]),
         // The calls to Windows that Swift cannot import. Empty on every other system.
         .target(name: "CWindowsUSB", linkerSettings: [
             .linkedLibrary("cfgmgr32", .when(platforms: [.windows])), .linkedLibrary("winusb", .when(platforms: [.windows])),

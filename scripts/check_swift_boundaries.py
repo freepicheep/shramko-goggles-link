@@ -37,6 +37,8 @@ def check_boundaries() -> None:
          files_matching(core, r'WinUsb_|sgl_link_(open|write)\('), {'CWindowsUSB.c', 'WindowsUSB.swift'}),
         ('Windows libusb0 confined to LibUSB0.* & WindowsUSB.swift',
          files_matching(core, r'sgl_libusb0_(load|nodes)\('), {'LibUSB0.c', 'LibUSB0.swift', 'WindowsUSB.swift'}),
+        ('Linux libusb-1.0 confined to CLinuxUSB.c & LinuxUSB.swift',
+         files_matching(core, r'sgl_linux_usb_(list|open|write|read|close)\('), {'CLinuxUSB.c', 'LinuxUSB.swift'}),
         ('Windows driver install confined to WindowsSetup.c',
          files_matching(core, r'DiInstallDevice|DiUninstallDevice|ShellExecute'), {'WindowsSetup.c'}),
         ('Windows driver elevation confined to WindowsSetup.c & WindowsDriver.swift',
@@ -64,6 +66,12 @@ def check_boundaries() -> None:
         ('windows-app/ui stays completely isolated from USB/adb/Process',
          files_matching('windows-app/ui/Sources', r'Process|Goggles(USB|Deploy|Stream|Session)|adb'),
          set()),
+        ('linux-app stays above raw libusb/socket/DUML layers',
+         files_matching('linux-app/Sources', r'sgl_linux_usb_|\bsocket\(|BulkLink|GogglesConnection|Duml'),
+         set()),
+        ('linux-app Process() confined to LinuxCaptureSource.swift',
+         files_matching('linux-app/Sources', r'\bProcess\(\)'),
+         {'LinuxCaptureSource.swift'}),
     ]
 
     failures = []
