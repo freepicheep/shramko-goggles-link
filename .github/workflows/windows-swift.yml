@@ -59,7 +59,7 @@ jobs:
         run: |
           swift test
           if ($LASTEXITCODE) { throw "windows-app: exit code $LASTEXITCODE" }
-          swift build -c release --static-swift-stdlib
+          swift build -c release
           if ($LASTEXITCODE) { throw "release build: exit code $LASTEXITCODE" }
       # Only that it compiles: the window needs a person in front of it.
       - name: Release build of the window (windows-app/ui/)
@@ -74,10 +74,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path out\goggles-mods | Out-Null
           powershell -ExecutionPolicy Bypass -File windows-native\build.ps1 -Out out\sgl-capture-win.exe
           if ($LASTEXITCODE) { throw "capture helper: exit code $LASTEXITCODE" }
-          $bin = swift build --package-path windows-app -c release --static-swift-stdlib --show-bin-path
+          $bin = swift build --package-path windows-app -c release --show-bin-path
           $uibin = swift build --package-path windows-app/ui -c release --show-bin-path
           Copy-Item "$bin\goggles-link.exe" out\
           Copy-Item "$uibin\goggles-link-window.exe" out\
+          Get-ChildItem -Path $bin, $uibin -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName out\ -Force }
           Copy-Item -Recurse assets out\assets
           Copy-Item -Recurse goggles-mods\dist out\goggles-mods\dist
           Copy-Item VERSION, LICENSE, NOTICE out\

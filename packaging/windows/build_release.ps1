@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force -Path $Stage, $OutPath | Out-Null
 
 if (-not $SkipBuild) {
     Write-Host "== Building goggles-link.exe (release)"
-    swift build --package-path "$Root\windows-app" -c release --static-swift-stdlib
+    swift build --package-path "$Root\windows-app" -c release
     if ($LASTEXITCODE) { throw "windows-app release build failed ($LASTEXITCODE)" }
 
     Write-Host "== Building goggles-link-window.exe (release)"
@@ -30,14 +30,20 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE) { throw "sgl-capture-win build failed ($LASTEXITCODE)" }
 }
 
-$CliBin = (swift build --package-path "$Root\windows-app" -c release --static-swift-stdlib --show-bin-path).Trim()
+$CliBin = (swift build --package-path "$Root\windows-app" -c release --show-bin-path).Trim()
 $UiBin = (swift build --package-path "$Root\windows-app\ui" -c release --show-bin-path).Trim()
 
 Copy-Item "$CliBin\goggles-link.exe" "$Stage\"
 Copy-Item "$UiBin\goggles-link-window.exe" "$Stage\"
-# Copy any companion Swift/SwiftCrossUI runtime DLLs next to goggles-link-window.exe
-Get-ChildItem -Path $UiBin -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
-    Copy-Item $_.FullName "$Stage\"
+# Copy any companion Swift/SwiftCrossUI runtime DLLs next to the executables
+Get-ChildItem -Path $CliBin, $UiBin -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+    Copy-Item $_.FullName "$Stage\" -Force
+}
+if ($env:SDKROOT) {
+    $RuntimeBin = Join-Path (Split-Path (Split-Path $env:SDKROOT -Parent) -Parent) "Runtimes"
+    Get-ChildItem -Path $RuntimeBin -Recurse -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
+        Copy-Item $_.FullName "$Stage\" -Force
+    }
 }
 Copy-Item -Recurse "$Root\assets" "$Stage\assets"
 New-Item -ItemType Directory -Force -Path "$Stage\goggles-mods" | Out-Null
