@@ -16,9 +16,16 @@ a11b5a7809f9664c3cf80b446302283446452195a52cf5f4e8d32629b68df80d  mac-app/docs/t
 b298f831cd203aa6daa395a63eaf4b6a45602c54f0b00b8322e5a6f2299550cc  goggles-mods/dist-n3/eyepiece_bridge
 
 # Signature of the built-in analog channel (serial 2) and its test copy: 64-byte Ed25519 signature of the
-# identical channel JSON, verified by gui/analog_channel.check_bytes against the pinned key (lead 38, 14.12.2026)
+# identical channel JSON, verified by GogglesAnalog.ChannelStore against the pinned key (lead 38, 14.12.2026)
 88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  assets/analog_channel_builtin.json.sig
+88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  core/Tests/GogglesAnalogTests/Golden/channel_serial2.json.sig
 88e0a09415d75d5b0b000ac691404d9650a8cf0f3a7346d48cde0e718309c6f8  tests/fixtures/analog/channel_serial2.json.sig
+
+# Tiny (32-136 byte) synthetic test-fixture stubs for GogglesDeployTests (renamed from swift-core/ to core/)
+9eaec28198d56cb989c07888026f4b52b2a7c5828d41d88d984e45b8c513cac9  core/Tests/GogglesDeployTests/Golden/receiver-files/hook_menu.so
+0867b543424e771274a1da8cda390c3af89bdc3dbae6e75e464d0da7a0ff8363  core/Tests/GogglesDeployTests/Golden/receiver-files/hook_overlay.so
+47d83f5405c1d4a1860e97436f3854e2d8ad85fdd184b97ff75aff09acf3f93d  core/Tests/GogglesDeployTests/Golden/receiver-files/mod_zuim_eyepiece.so
+384b208db221ed069a3cd22ddd9276b28bcd10dd6e80ef6de340e16db669122e  core/Tests/GogglesDeployTests/Golden/receiver-files/natartos_loader.so
 
 # jonkers71's Mac player and recorder tests (#357 #370 #377): four x264 clips, 176x144 High, 48-180 frames,
 # only the x264 SEI text inside. Lead 39, 17.12.2026: ffprobe parses each whole file as H.264 Annex B with no errors.
