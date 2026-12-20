@@ -121,7 +121,10 @@ def check_assets() -> None:
             sys.exit(f'FAIL missing or empty asset: {path.relative_to(ROOT)}')
     if (ROOT / 'assets' / 'analog_channel_builtin.json.sig').stat().st_size != 64:
         sys.exit('FAIL assets/analog_channel_builtin.json.sig must be 64 bytes (Ed25519)')
-    print(f'PASS shipped assets ({len(required)} files)')
+    i18n_files = list((ROOT / 'assets' / 'i18n').glob('*.json'))
+    if len(i18n_files) < 14:
+        sys.exit(f'FAIL expected 14 i18n JSON files in assets/i18n, found {len(i18n_files)}')
+    print(f'PASS shipped assets ({len(required)} core files + {len(i18n_files)} i18n languages)')
 
 
 def main() -> int:

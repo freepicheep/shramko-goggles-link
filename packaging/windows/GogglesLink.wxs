@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="Shramko Goggles Link"
+           Language="1033"
+           Version="$(var.AppVersion)"
+           Manufacturer="Shramko Team"
+           UpgradeCode="7B2F5A8E-4D13-4E2A-9B0C-1E9A3F6D8C21">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Shramko Goggles Link is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="Shramko Goggles Link" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="AppShortcutDir" Name="Shramko Goggles Link" />
+      </Directory>
+    </Directory>
+
+    <DirectoryRef Id="AppShortcutDir">
+      <Component Id="StartMenuShortcut" Guid="A93E1B42-8C74-4F55-9012-7D34A6C1B509" Win64="yes">
+        <Shortcut Id="AppStartShortcut"
+                  Name="Shramko Goggles Link"
+                  Description="Stream your PC screen to DJI Goggles over USB"
+                  Target="[INSTALLFOLDER]goggles-link-window.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="CleanAppShortcutDir" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\ShramkoTeam\GogglesLink" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature" Title="Shramko Goggles Link" Level="1">
+      <ComponentGroupRef Id="StagedFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Product>
+</Wix>

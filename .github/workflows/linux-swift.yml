@@ -1,0 +1,63 @@
+# Linux Swift CI: builds and tests core/ and linux-app/ on Ubuntu with Swift 6, and verifies .deb + .tar.gz packaging.
+name: linux-swift
+
+on:
+  push:
+    branches: [main, swift-port]
+    paths:
+      - 'core/**'
+      - 'linux-app/**'
+      - 'assets/**'
+      - 'VERSION'
+      - '.github/workflows/linux-swift.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'linux-app/**'
+      - 'assets/**'
+      - 'VERSION'
+      - '.github/workflows/linux-swift.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: swift-actions/setup-swift@7103c4e249983862f788907902c785c470040c2d  # v2
+        with:
+          swift-version: "6.0.3"
+      - name: Install runtime libusb-1.0
+        run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0
+      - name: Safety boundaries & asset check
+        run: python3 scripts/check_swift_boundaries.py
+      - name: swift test core/
+        working-directory: core
+        run: swift test
+      - name: swift test linux-app/
+        working-directory: linux-app
+        run: swift test
+      - name: Package .deb and .tar.gz
+        run: bash linux-app/scripts/package_linux.sh release-out
+      - name: Smoke-test Linux CLI binary
+        run: |
+          BIN="$(swift build --package-path linux-app -c release --show-bin-path)/goggles-link"
+          "$BIN" --help
+          "$BIN" report --output-file /tmp/smoke-report.zip
+          test -s /tmp/smoke-report.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: goggles-link-linux-${{ github.sha }}
+          path: release-out/
+          retention-days: 14
+          if-no-files-found: error

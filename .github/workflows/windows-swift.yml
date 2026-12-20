@@ -75,11 +75,12 @@ jobs:
           powershell -ExecutionPolicy Bypass -File windows-native\build.ps1 -Out out\sgl-capture-win.exe
           if ($LASTEXITCODE) { throw "capture helper: exit code $LASTEXITCODE" }
           $bin = swift build --package-path windows-app -c release --static-swift-stdlib --show-bin-path
+          $uibin = swift build --package-path windows-app/ui -c release --show-bin-path
           Copy-Item "$bin\goggles-link.exe" out\
-          Copy-Item assets\analog_channel_builtin.json out\
-          Copy-Item assets\analog_channel_builtin.json.sig out\
+          Copy-Item "$uibin\goggles-link-window.exe" out\
+          Copy-Item -Recurse assets out\assets
           Copy-Item -Recurse goggles-mods\dist out\goggles-mods\dist
-          Copy-Item LICENSE out\
+          Copy-Item VERSION, LICENSE, NOTICE out\
       - name: It starts, and finds no goggles
         shell: pwsh
         run: |
