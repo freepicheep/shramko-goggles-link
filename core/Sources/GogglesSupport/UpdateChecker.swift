@@ -7,6 +7,10 @@ import FoundationNetworking
 #endif
 #if os(Windows)
 import WinSDK
+#elseif canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
 #endif
 
 public enum UpdateConstants {
@@ -527,7 +531,15 @@ enum SupportAtomicFile {
                 throw NSError(domain: "SupportAtomicFile", code: 1, userInfo: [NSLocalizedDescriptionKey: "MoveFileExW failed"])
             }
             #else
-            _ = try FileManager.default.replaceItemAt(url, withItemAt: tmp)
+            let rc: Int32 = tmp.withUnsafeFileSystemRepresentation { src in
+                url.withUnsafeFileSystemRepresentation { dst in
+                    guard let src, let dst else { return -1 }
+                    return rename(src, dst)
+                }
+            }
+            if rc != 0 {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
             #endif
         } catch {
             try? FileManager.default.removeItem(at: tmp)

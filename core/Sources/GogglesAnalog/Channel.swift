@@ -11,6 +11,10 @@ import Crypto
 
 #if os(Windows)
 import WinSDK
+#elseif canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
 #endif
 
 public enum AnalogChannelConstants {
@@ -792,7 +796,15 @@ func replaceFileAtomic(at target: URL, with temp: URL) throws {
         throw CocoaError(.fileWriteUnknown)
     }
     #else
-    _ = try FileManager.default.replaceItemAt(target, withItemAt: temp)
+    let rc: Int32 = temp.withUnsafeFileSystemRepresentation { src in
+        target.withUnsafeFileSystemRepresentation { dst in
+            guard let src, let dst else { return -1 }
+            return rename(src, dst)
+        }
+    }
+    if rc != 0 {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
     #endif
 }
 

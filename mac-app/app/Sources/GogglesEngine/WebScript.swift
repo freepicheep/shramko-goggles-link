@@ -94,8 +94,10 @@ enum WebScript {
         gl = canvas.getContext('webgl2', {alpha: false, antialias: false, depth: false});
         if (!gl) { canvas = null; return false; }
         const program = gl.createProgram();
+        if (!program) { canvas = null; gl = null; return false; }
         for (const [kind, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
           const shader = gl.createShader(kind);
+          if (!shader) { canvas = null; gl = null; return false; }
           gl.shaderSource(shader, text); gl.compileShader(shader); gl.attachShader(program, shader);
         }
         gl.linkProgram(program);

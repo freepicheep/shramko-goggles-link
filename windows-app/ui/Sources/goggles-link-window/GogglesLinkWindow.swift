@@ -253,7 +253,8 @@ private struct SettingsView: View {
                     Text("Zoom").frame(width: 90, alignment: .leading)
                     Slider(value: Binding(get: { model.settings.zoom }, set: { model.settings.zoom = ($0 * 10).rounded() / 10 }),
                            in: Settings.zoomRange)
-                    Text("\(String(format: "%.1fx", model.settings.zoom))").frame(width: 50, alignment: .trailing)
+                    let tenths = Int((model.settings.zoom * 10).rounded())
+                    Text("\(tenths / 10).\(tenths % 10)x").frame(width: 50, alignment: .trailing)
                 }
                 HStack(spacing: 10) {
                     Text("Dim still").frame(width: 90, alignment: .leading)

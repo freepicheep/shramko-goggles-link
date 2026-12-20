@@ -126,12 +126,22 @@ struct WebScriptTests {
         """
     }
 
+    /// Headless VMs without GPU/Metal may expose a WebGL2 context that returns null from `createShader`.
+    private func hasWebGL2Shaders(in web: WKWebView) async throws -> Bool {
+        let ok = try await run("""
+        const c = document.createElement('canvas'), g = c.getContext('webgl2');
+        return [g && g.createProgram() && g.createShader(g.VERTEX_SHADER) ? 1 : 0];
+        """, in: web)
+        return ok == [1]
+    }
+
     /// The page draws what `FilmProjection` says, in every layout and wherever the head looks.
     @Test func deoVR_drawsLikeTheCheckedMaths() async throws {
         for (text, layout) in [("format:0,viewAngle:360,projection:0", FilmLayout()),
                                ("format:2,projection:0,viewAngle:180", FilmLayout(isHalf: true, stereo: .sideBySide)),
                                ("format:1,projection:0,viewAngle:360", FilmLayout(stereo: .topBottom))] {
             let web = try await page("https://deovr.com/x", Self.described(text), before: Self.film(1024, 512, name: "42_2160p.mp4"))
+            guard try await hasWebGL2Shaders(in: web) else { return }
             let projection = FilmProjection(layout: layout, degreesAcross: 90)
             _ = try await run("__head.look(); await 0; __head.look(); __head.wider(90); return [];", in: web)
             for head in [HeadAngles(), HeadAngles(yaw: 100, pitch: 30, roll: 10), HeadAngles(yaw: -60, pitch: -40, roll: -20)] {
@@ -173,6 +183,7 @@ struct WebScriptTests {
     @Test func deoVR_comesAndGoes() async throws {
         let web = try await page("https://deovr.com/x", Self.described("format:0,projection:0,viewAngle:360"),
                                  before: Self.film(64, 32, name: "42_2160p.mp4"))
+        guard try await hasWebGL2Shaders(in: web) else { return }
         let seen = try await run("""
         const there = async () => { __head.look(); await 0; __head.look(); return document.querySelectorAll('canvas').length; };
         const key = k => dispatchEvent(new KeyboardEvent('keydown', {key: k, cancelable: true}));

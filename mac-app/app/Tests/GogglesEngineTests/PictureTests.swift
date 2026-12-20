@@ -9,8 +9,10 @@ import VideoToolbox
 /// Feeds pictures by hand.
 private final class HandFeed: PictureFeed {
     let show = Locked<(@Sendable (CVPixelBuffer) -> Void)?>(nil), fail = Locked<(@Sendable (SourceFailure) -> Void)?>(nil)
+    let started = DispatchSemaphore(value: 0)
     func start(fps: Int, show: @escaping @Sendable (CVPixelBuffer) -> Void, fail: @escaping @Sendable (SourceFailure) -> Void) {
         (self.show.value, self.fail.value) = (show, fail)
+        started.signal()
     }
     func stop() {}
 }
@@ -73,7 +75,9 @@ struct PictureTests {
             #expect((80...130).contains(all.max()!) && all.filter { $0 > 60 }.count > 2000)
         }
         let still = try #require(MacPictureSource(TestFeed(), named: "test").stillPicture(saying: "Paused"))
-        #expect(units(still).map(\.type).filter { $0 != 6 } == [9, 7, 8, 5])
+        let types = units(still).map(\.type).filter { $0 != 6 }
+        // Hardware VideoToolbox emits 1 IDR slice; software VideoToolbox on Intel emits multiple slices — both are valid.
+        #expect(types.prefix(3) == [9, 7, 8] && types.count >= 4 && types.dropFirst(3).allSatisfy { $0 == 5 })
         #expect(still.count < H264.largestPicture)
     }
 
@@ -135,7 +139,9 @@ struct PicturePathTests {
     @Test func failuresReachTheStreamAndStopEndsEverything() throws {
         let feed = HandFeed(), source = MacPictureSource(feed, named: "hand"), signal = StopSignal()
         let goggles = Goggles()
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) {
+        DispatchQueue.global().async {
+            _ = feed.started.wait(timeout: .now() + 10)
+            Thread.sleep(forTimeInterval: 0.1)
             feed.fail.value?(SourceFailure("closed", isFinal: true))
         }
         #expect(throws: StreamEnd.sourceEnded("closed")) {

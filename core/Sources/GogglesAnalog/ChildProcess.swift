@@ -198,7 +198,7 @@ public struct SystemProcessLauncher: AnalogProcessLauncher {
     ) throws -> any AnalogChildProcess {
         let fm = FileManager.default
         if !fm.fileExists(atPath: logFile.path) {
-            fm.createFile(atPath: logFile.path, contents: nil)
+            _ = fm.createFile(atPath: logFile.path, contents: nil)
         }
         let logHandle = try FileHandle(forWritingTo: logFile)
         try logHandle.seekToEnd()
