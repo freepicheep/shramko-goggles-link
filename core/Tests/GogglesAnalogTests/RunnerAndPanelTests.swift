@@ -556,8 +556,13 @@ struct PanelControllerTests {
         let g3Entry = AnalogUSBCensusEntry(key: "K1", busName: "Goggles3-UNIT001", code: "zv902",
                                            verdict: "zv902", tinkerglass: false, g3: true, adb: true)
         let usb = Locked<[AnalogUSBCensusEntry]>([g3Entry])
+        let unplugReads = Locked(0)
         let deps = AnalogController.Dependencies(
-            usbCensus: { usb.value }, adbPath: adbBin, adbFactory: { _ in adb },
+            usbCensus: {
+                let current = usb.value
+                if current.isEmpty { unplugReads.with { $0 += 1 } }
+                return current
+            }, adbPath: adbBin, adbFactory: { _ in adb },
             adbVersion: { _ in "37.0.3-16887417" }, reach: { _, _ in },
             channel: { view }, cliADB: { p, _ in p }, pollSeconds: 0.02
         )
@@ -575,9 +580,11 @@ struct PanelControllerTests {
         while controller.snapshot().state != .powerCycle && Date() < d1 { Thread.sleep(forTimeInterval: 0.02) }
         #expect(controller.snapshot().state == .powerCycle)
 
-        // Simulate goggles power-off then power-on
+        // Simulate goggles power-off then power-on (wait until the poll thread observes unplug before replugging)
         usb.value = []
-        Thread.sleep(forTimeInterval: 0.06)
+        let dUnplug = Date(timeIntervalSinceNow: 5)
+        while unplugReads.value < 2 && Date() < dUnplug { Thread.sleep(forTimeInterval: 0.01) }
+        #expect(unplugReads.value >= 2)
         usb.value = [g3Entry]
 
         // Controller automatically installs v0.5.2 and chains usb-off -> .installed
