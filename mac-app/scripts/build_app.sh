@@ -46,10 +46,18 @@ say "Receiver files: checksums"
 say "Localization: German translation is complete"
 "$ROOT/scripts/check_localization.sh"
 
+# Prefer Apple's Xcode / CLT /usr/bin/swift over open-source Swift.org toolchains (e.g. swiftly):
+# open-source toolchains embed a ~/Library/Developer/Toolchains/... LC_RPATH into the binaries.
+SWIFT_BIN="swift"
+if [ -x /usr/bin/swift ]; then
+  SWIFT_BIN="/usr/bin/swift"
+fi
+run_swift() { env -u TOOLCHAINS "$SWIFT_BIN" "$@"; }
+
 if [ "$TESTS" = 1 ]; then
   say "Tests"
-  (cd "$CORE/core" && swift test 2>&1 | tail -1)
-  (cd "$ROOT/app" && swift test 2>&1 | tail -1)
+  (cd "$CORE/core" && run_swift test 2>&1 | tail -1)
+  (cd "$ROOT/app" && run_swift test 2>&1 | tail -1)
 fi
 
 say "Swift build (release)"
@@ -57,8 +65,8 @@ say "Swift build (release)"
 # the build Mac's folders and account name stay out of what is published.
 SWIFT_FLAGS=(-c release -Xswiftc -file-prefix-map -Xswiftc "$ROOT=."
              -Xswiftc -file-prefix-map -Xswiftc "$CORE/core=core")
-(cd "$ROOT/app" && swift build "${SWIFT_FLAGS[@]}" 2>&1 | tail -1)
-BINARY="$(cd "$ROOT/app" && swift build "${SWIFT_FLAGS[@]}" --show-bin-path)/GogglesLink"
+(cd "$ROOT/app" && run_swift build "${SWIFT_FLAGS[@]}" 2>&1 | tail -1)
+BINARY="$(cd "$ROOT/app" && run_swift build "${SWIFT_FLAGS[@]}" --show-bin-path)/GogglesLink"
 HELPER=gl-engine
 HELPER_ID="$BUNDLE_ID.engine"
 [ -x "$BINARY" ] || die "the app binary was not built"

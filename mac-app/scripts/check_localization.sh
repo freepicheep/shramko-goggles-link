@@ -34,7 +34,13 @@ done
 
 # A separate scratch path makes the compiler visit every source file, so no key is skipped
 # because an earlier build was still up to date.
-swift build --package-path "$ROOT/app" --scratch-path "$WORK/build" \
+# -emit-localized-strings is an Apple Xcode compiler flag not present in open-source Swift.org
+# toolchains (such as those managed by swiftly); prefer Apple's /usr/bin/swift shim.
+SWIFT_BIN="swift"
+if [ -x /usr/bin/swift ]; then
+  SWIFT_BIN="/usr/bin/swift"
+fi
+env -u TOOLCHAINS "$SWIFT_BIN" build --package-path "$ROOT/app" --scratch-path "$WORK/build" \
   -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$WORK/strings" \
   >"$WORK/build.log" 2>&1 || { cat "$WORK/build.log" >&2; die "the Swift build for the string extraction failed"; }
 
